@@ -27,7 +27,11 @@ export const ClubInfo: FC<{
     trpc.club.managers.all.queryOptions({ clubId: club.id }),
   );
   return (
+<<<<<<< HEAD
     <div className="grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-4 gap-y-1.5 lg:flex lg:min-h-full lg:flex-col lg:items-stretch lg:gap-y-4">
+=======
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-4 gap-y-1.5 lg:grid-cols-1 lg:gap-y-6">
+>>>>>>> 4e5c21ca (ref(clubs): share the sidebar layout, tournament months and player table)
       <h1
         className={cn(
           turboPascal.className,
