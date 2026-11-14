@@ -1,7 +1,6 @@
 import { turboPascal } from '@/app/fonts';
 import { useAuthSelectClub } from '@/components/hooks/mutation-hooks/use-auth-select-club';
 import { useAuth } from '@/components/hooks/query-hooks/use-user';
-import { useFormatDate } from '@/components/hooks/use-format-date';
 import { useTRPC } from '@/components/trpc/client';
 import LichessLogo from '@/components/ui-custom/lichess-logo';
 import PathIcon from '@/components/ui-custom/path-icon';
@@ -18,66 +17,25 @@ import { FC, useLayoutEffect, useRef, useState } from 'react';
 export const ClubInfo: FC<{
   club: ClubInfoModel;
   statusInClub: StatusInClub | null;
-}> = ({ club, statusInClub }) => {
-  const t = useTranslations('Club');
-  const tStatus = useTranslations('Status');
-  const formatDate = useFormatDate();
-  const trpc = useTRPC();
-  const { data: managers } = useQuery(
-    trpc.club.managers.all.queryOptions({ clubId: club.id }),
-  );
-  return (
-<<<<<<< HEAD
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-4 gap-y-1.5 lg:flex lg:min-h-full lg:flex-col lg:items-stretch lg:gap-y-4">
-=======
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-4 gap-y-1.5 lg:grid-cols-1 lg:gap-y-6">
->>>>>>> 4e5c21ca (ref(clubs): share the sidebar layout, tournament months and player table)
-      <h1
-        className={cn(
-          turboPascal.className,
-          'text-2xl leading-tight text-balance break-words md:text-3xl',
-        )}
-      >
-        {club.name}
-        {club.lichessTeam && <LichessTeamLink team={club.lichessTeam} />}
-      </h1>
-      {club.description && <ClubDescription description={club.description} />}
-      {club.links.length > 0 && <ClubLinks links={club.links} />}
-      <div className="text-muted-foreground col-span-full flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs lg:mt-auto lg:flex-col lg:items-start lg:gap-4">
-        {club.createdAt && (
-          <span className="lg:order-last">
-            {t('Page.createdAt', {
-              date: formatDate(club.createdAt, 'long'),
-            })}
-          </span>
-        )}
-        <div className="flex flex-wrap items-center gap-x-2 max-sm:basis-full lg:flex-col lg:items-start lg:gap-1">
-          <span className="max-lg:hidden">{t('managers list')}</span>
-          {managers?.map((manager, i) => (
-            <span key={manager.userId} className="flex items-center gap-2">
-              <span
-                aria-hidden
-                className={cn('lg:hidden', i === 0 && 'max-sm:hidden')}
-              >
-                ·
-              </span>
-              <Link
-                href={`/user/${manager.username}`}
-                className="hover:text-foreground lg:text-foreground transition-colors lg:text-sm"
-              >
-                {manager.username}
-                <span className="text-muted-foreground ml-1.5 text-xs opacity-70">
-                  {tStatus(manager.status)}
-                </span>
-              </Link>
-            </span>
-          ))}
-        </div>
-      </div>
+}> = ({ club, statusInClub }) => (
+  <div className="grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-4 gap-y-1.5 lg:flex lg:min-h-full lg:flex-col lg:items-stretch lg:gap-6">
+    <h1
+      className={cn(
+        turboPascal.className,
+        'text-2xl leading-tight text-balance break-words md:text-3xl',
+      )}
+    >
+      {club.name}
+      {club.lichessTeam && <LichessTeamLink team={club.lichessTeam} />}
+    </h1>
+    {club.description && <ClubDescription description={club.description} />}
+    {club.links.length > 0 && <ClubLinks links={club.links} />}
+    <div className="contents lg:mt-auto lg:flex lg:flex-col lg:gap-3">
+      <ClubManagers clubId={club.id} />
       <DashboardButton clubId={club.id} statusInClub={statusInClub} />
     </div>
-  );
-};
+  </div>
+);
 
 const ClubLinks: FC<{ links: ClubInfoModel['links'] }> = ({ links }) => (
   <ul className="col-span-full flex flex-wrap items-center gap-3">
@@ -100,6 +58,38 @@ const ClubLinks: FC<{ links: ClubInfoModel['links'] }> = ({ links }) => (
     })}
   </ul>
 );
+
+const ClubManagers: FC<{ clubId: string }> = ({ clubId }) => {
+  const t = useTranslations('Club');
+  const trpc = useTRPC();
+  const { data: managers = [] } = useQuery(
+    trpc.club.managers.all.queryOptions({ clubId }),
+  );
+  const owners = managers.filter(({ status }) => status === 'co-owner');
+  const admins = managers.filter(({ status }) => status === 'admin');
+
+  if (!managers.length) return null;
+  return (
+    <section className="col-span-full flex flex-col gap-1 max-lg:pt-1.5">
+      <h2 className="text-muted-foreground text-xs">{t('managers list')}</h2>
+      <ul className="flex flex-col gap-0.5 text-sm">
+        {[...owners, ...admins].map(({ userId, username, status }) => (
+          <li key={userId}>
+            <Link
+              href={`/user/${username}`}
+              className={cn(
+                'wrap-anywhere transition-opacity hover:opacity-70',
+                status === 'admin' && 'text-muted-foreground',
+              )}
+            >
+              {username}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};
 
 const ClubDescription: FC<{ description: string }> = ({ description }) => {
   const t = useTranslations('Common');
