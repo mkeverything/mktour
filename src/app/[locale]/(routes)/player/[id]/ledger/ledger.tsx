@@ -113,7 +113,7 @@ const Identity: FC<PlayerPageDesignProps & { latest?: RatingPoint }> = ({
   latest,
 }) => (
   <div className="flex flex-col gap-5 lg:gap-6">
-    <ClubCard club={club} />
+    <ClubLink club={club} />
     {/* claiming the player is a claim on the name, so it sits under it */}
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
@@ -141,14 +141,10 @@ const Identity: FC<PlayerPageDesignProps & { latest?: RatingPoint }> = ({
   </div>
 );
 
-/**
- * the club holds the player: their rating, rank and tournaments are all its own, so it heads the column.
- * it is drawn like the tournament cards, and its name's first line sits level with the other columns' headings
- */
-const ClubCard: FC<Pick<PlayerPageDesignProps, 'club'>> = ({ club }) => (
+const ClubLink: FC<Pick<PlayerPageDesignProps, 'club'>> = ({ club }) => (
   <Link
     href={`/clubs/${club.id}`}
-    className="bg-card hover:bg-muted/50 active:bg-muted flex min-h-9 items-center gap-3 rounded-xl border px-3 py-1.75 text-balance transition-colors active:transition-none"
+    className="flex items-center gap-3 border-b pt-2 pb-4 text-balance transition-opacity hover:opacity-70"
   >
     <Home aria-hidden className="text-muted-foreground size-5 shrink-0" />
     <span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
