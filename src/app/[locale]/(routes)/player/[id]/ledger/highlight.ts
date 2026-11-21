@@ -22,7 +22,12 @@ export const highlightOn = (
 ) => {
   const mark = () =>
     setHighlight({ tournamentId: tournament.id, pointIndex, source });
-  const clear = () => setHighlight(null);
+  const clear = () =>
+    setHighlight((current) =>
+      current?.source === source && current.tournamentId === tournament.id
+        ? null
+        : current,
+    );
 
   return {
     onPointerEnter: (event: PointerEvent) =>

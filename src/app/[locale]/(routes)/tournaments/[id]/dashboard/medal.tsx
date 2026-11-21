@@ -5,7 +5,7 @@ import { ComponentProps, FC } from 'react';
 
 const MEDAL_COLOURS = ['bg-amber-300', 'bg-gray-300', 'bg-amber-700'];
 
-const Medal: FC<ComponentProps<'div'> & { place: number }> = ({
+const Medal: FC<ComponentProps<'span'> & { place: number }> = ({
   place,
   className,
   ...props
@@ -13,16 +13,16 @@ const Medal: FC<ComponentProps<'div'> & { place: number }> = ({
   const t = useTranslations('Tournament.Main');
 
   return (
-    <div
+    <span
       className={cn(
-        'relative aspect-square rounded-full',
+        'relative inline-block aspect-square rounded-full',
         MEDAL_COLOURS[place - 1],
         className,
       )}
       {...props}
     >
       <span className="sr-only">{t(PLACE_LABEL_KEYS[place - 1])}</span>
-    </div>
+    </span>
   );
 };
 

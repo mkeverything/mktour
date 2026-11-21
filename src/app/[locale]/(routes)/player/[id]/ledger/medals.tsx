@@ -1,8 +1,5 @@
 import { Count } from '@/app/[locale]/(routes)/clubs/[id]/club-panel';
-import {
-  highlightOn,
-  type SetHighlight,
-} from '@/app/[locale]/(routes)/player/[id]/ledger/highlight';
+import type { SetHighlight } from '@/app/[locale]/(routes)/player/[id]/ledger/highlight';
 import Section from '@/app/[locale]/(routes)/player/[id]/ledger/section';
 import { getTournamentState } from '@/app/[locale]/(routes)/player/[id]/tournament-state';
 import type { PlayerResultRow } from '@/app/[locale]/(routes)/player/[id]/use-player-results-rows';
@@ -31,6 +28,11 @@ const Medals: FC<{
   });
   if (!medals.length) return null;
 
+  const mark = ({ tournament, pointIndex }: PlayerResultRow) =>
+    setHighlight({ tournamentId: tournament.id, pointIndex, source: 'medals' });
+  const clear = () =>
+    setHighlight((current) => (current?.source === 'medals' ? null : current));
+
   return (
     <Section
       title={
@@ -40,7 +42,14 @@ const Medals: FC<{
         </>
       }
     >
-      <div className="flex flex-wrap gap-x-3 gap-y-1.5">
+      {/* clearing on the group keeps the chart gliding across gaps between medals instead of flickering */}
+      <div
+        className="-mt-1.5 flex w-fit max-w-full flex-wrap gap-x-3 gap-y-1.5 py-1.5"
+        onPointerLeave={(event) => event.pointerType === 'mouse' && clear()}
+        onBlur={(event) =>
+          !event.currentTarget.contains(event.relatedTarget) && clear()
+        }
+      >
         {PODIUM_PLACES.map((place) => (
           <div key={place} className="flex flex-wrap gap-1 empty:hidden">
             {medals
@@ -50,8 +59,11 @@ const Medals: FC<{
                   key={row.tournament.id}
                   href={`/tournaments/${row.tournament.id}`}
                   aria-label={getTitle(row.tournament)}
-                  {...highlightOn(row, 'medals', setHighlight)}
-                  className="focus-visible:ring-ring/50 rounded-full transition-transform outline-none hover:scale-125 focus-visible:ring-[3px] motion-reduce:transition-none"
+                  onPointerEnter={(event) =>
+                    event.pointerType === 'mouse' && mark(row)
+                  }
+                  onFocus={() => mark(row)}
+                  className="focus-visible:ring-ring/50 inline-flex rounded-full transition-transform duration-150 ease-out outline-none hover:scale-115 focus-visible:ring-[3px] active:scale-95 active:transition-none motion-reduce:transition-none"
                 >
                   <Medal place={place} className="size-3.5" />
                 </Link>
