@@ -4,20 +4,17 @@ import {
   findPeak,
   getEstablishedRuns,
   getIndexAt,
+  getLineY,
   getMonthTicks,
+  getNearestIndex,
   getRatingDomain,
+  getRatingPath,
   getRatingTicks,
-  getStepPath,
   scaleLinear,
   type RatingPoint,
 } from '@/lib/rating-chart';
 import { cn } from '@/lib/utils';
-import {
-  animate,
-  useReducedMotion,
-  useSpring,
-  useTransform,
-} from 'framer-motion';
+import { useReducedMotion, useSpring, useTransform } from 'framer-motion';
 import * as m from 'framer-motion/m';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -37,13 +34,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // a touch scrubs once it moves sideways or rests this long, so a vertical swipe still scrolls the page
 const TOUCH_HOLD_MS = 120;
 const TOUCH_SLOP_PX = 6;
-const CURSOR_SPRING = { bounce: 0, visualDuration: 0.3 };
+const CURSOR_SPRING = { bounce: 0, visualDuration: 0.22 };
+const DOMAIN_SPRING = { bounce: 0, visualDuration: 0.4, restDelta: 0.0005 };
 
 type Size = { width: number; height: number };
 
 /**
- * a player's rating over time as a staircase: a rating holds from the tournament
- * that published it until the next one, and until today after the last
+ * a player's rating over time as a linear polyline that holds the final rating
+ * horizontally until today
  */
 const RatingChart: FC<{
   points: RatingPoint[];
@@ -64,9 +62,14 @@ const RatingChart: FC<{
 }) => {
   const format = useFormatter();
   const containerRef = useRef<HTMLDivElement>(null);
-  const touchRef = useRef<{ startX: number; timer: number } | null>(null);
+  const touchRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    timer: number;
+    isScrubbing: boolean;
+  } | null>(null);
   const [size, setSize] = useState<Size | null>(null);
-  const [pointerX, setPointerX] = useState<number | null>(null);
   const [now] = useState(() => Date.now());
 
   useLayoutEffect(() => {
@@ -85,10 +88,20 @@ const RatingChart: FC<{
   const firstTime = points[0].publishedAt.getTime();
   const startTarget = Math.max(period ? now - period : firstTime, firstTime);
   const end = Math.max(now, startTarget + DAY_MS);
+  const maxIndex = points.length - 1;
+  // one navigable range shared by scrubbing, keyboard arrows, aria and the plot cursor
+  const firstInWindow = period
+    ? points.findIndex((point) => point.publishedAt.getTime() >= startTarget)
+    : 0;
+  const minIndex = firstInWindow === -1 ? maxIndex : firstInWindow;
+  const clampIndex = (index: number) =>
+    Math.min(Math.max(index, minIndex), maxIndex);
   const [minTarget, maxTarget] = getRatingDomain(
     points.slice(getIndexAt(points, startTarget)).map(({ rating }) => rating),
   );
   const [start, ratingMin, ratingMax] = useEased(
+    firstTime,
+    end - firstTime,
     startTarget,
     minTarget,
     maxTarget,
@@ -104,54 +117,73 @@ const RatingChart: FC<{
       Math.max(clientX - container.getBoundingClientRect().left, 0),
       plotWidth,
     );
-    setPointerX(x);
     onActiveIndexChange(
-      getIndexAt(points, start + (x / plotWidth) * (end - start)),
+      clampIndex(
+        getNearestIndex(points, start + (x / plotWidth) * (end - start)),
+      ),
     );
+  };
+  const commitTouchScrub = (pointerId: number, clientX: number) => {
+    const touch = touchRef.current;
+    if (!touch || touch.isScrubbing) return;
+    touch.isScrubbing = true;
+    window.clearTimeout(touch.timer);
+    try {
+      containerRef.current?.setPointerCapture(pointerId);
+    } catch {
+      // pointer may already be released
+    }
+    scrubTo(clientX);
   };
   const release = () => {
     window.clearTimeout(touchRef.current?.timer);
     touchRef.current = null;
-    setPointerX(null);
     onActiveIndexChange(null);
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'mouse') return scrubTo(event.clientX);
-    const { clientX } = event;
+    const { pointerId, clientX, clientY } = event;
     touchRef.current = {
+      pointerId,
       startX: clientX,
-      timer: window.setTimeout(() => scrubTo(clientX), TOUCH_HOLD_MS),
+      startY: clientY,
+      isScrubbing: false,
+      timer: window.setTimeout(
+        () => commitTouchScrub(pointerId, clientX),
+        TOUCH_HOLD_MS,
+      ),
     };
   };
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const touch = touchRef.current;
     if (event.pointerType !== 'mouse') {
       if (!touch) return;
-      const isScrubbing = pointerX !== null;
-      if (
-        !isScrubbing &&
-        Math.abs(event.clientX - touch.startX) < TOUCH_SLOP_PX
-      ) {
+      if (!touch.isScrubbing) {
+        const dx = Math.abs(event.clientX - touch.startX);
+        const dy = Math.abs(event.clientY - touch.startY);
+        if (dy >= TOUCH_SLOP_PX && dy >= dx) {
+          window.clearTimeout(touch.timer);
+          touchRef.current = null;
+          return;
+        }
+        if (dx < TOUCH_SLOP_PX) return;
+        commitTouchScrub(touch.pointerId, event.clientX);
         return;
       }
-      window.clearTimeout(touch.timer);
     }
     scrubTo(event.clientX);
   };
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const last = points.length - 1;
-    const current = activeIndex ?? last;
     const next = {
-      ArrowLeft: current - 1,
-      ArrowRight: current + 1,
-      Home: 0,
-      End: last,
+      ArrowLeft: activeIndex === null ? maxIndex : clampIndex(activeIndex - 1),
+      ArrowRight: activeIndex === null ? maxIndex : clampIndex(activeIndex + 1),
+      Home: minIndex,
+      End: maxIndex,
     }[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    setPointerX(null);
-    onActiveIndexChange(Math.min(Math.max(next, 0), last));
+    onActiveIndexChange(next);
   };
 
   return (
@@ -160,17 +192,18 @@ const RatingChart: FC<{
       role="slider"
       tabIndex={0}
       aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={points.length - 1}
-      aria-valuenow={activeIndex ?? points.length - 1}
+      aria-valuemin={minIndex}
+      aria-valuemax={maxIndex}
+      aria-valuenow={activeIndex ?? maxIndex}
       aria-valuetext={`${format.dateTime(
-        (activePoint ?? points[points.length - 1]).publishedAt,
+        (activePoint ?? points[maxIndex]).publishedAt,
         { dateStyle: 'medium' },
-      )}: ${(activePoint ?? points[points.length - 1]).rating}`}
+      )}: ${(activePoint ?? points[maxIndex]).rating}`}
       className={cn(
-        'focus-visible:ring-ring/50 relative touch-pan-y rounded-md outline-none select-none focus-visible:ring-[3px]',
+        'focus-visible:ring-ring/50 focus-visible:ring-offset-background relative touch-pan-y rounded-md outline-none select-none focus-visible:ring-[3px] focus-visible:ring-offset-2',
         className,
       )}
+      onMouseDown={(event) => event.preventDefault()}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={(event) => event.pointerType !== 'mouse' && release()}
@@ -185,8 +218,8 @@ const RatingChart: FC<{
           size={size}
           time={[start, end]}
           rating={[ratingMin, ratingMax]}
+          minIndex={minIndex}
           activeIndex={activeIndex}
-          pointerX={pointerX}
         />
       )}
     </div>
@@ -198,10 +231,9 @@ const Plot: FC<{
   size: Size;
   time: readonly [number, number];
   rating: readonly [number, number];
+  minIndex: number;
   activeIndex: number | null;
-  pointerX: number | null;
-}> = ({ points, size, time, rating, activeIndex, pointerX }) => {
-  const t = useTranslations('Player.Rating');
+}> = ({ points, size, time, rating, minIndex, activeIndex }) => {
   const format = useFormatter();
   const clipId = useId();
   const width = size.width - GUTTER.right;
@@ -213,21 +245,20 @@ const Plot: FC<{
     x: x(point.publishedAt.getTime()),
     y: y(point.rating),
   }));
-  const line = getStepPath(coords, width);
-  const established = getEstablishedRuns(points).map(([first, last]) =>
-    getStepPath(coords.slice(first, last + 1), coords[last + 1]?.x ?? width),
-  );
+  const line = getRatingPath(coords, width);
+  const establishedRuns = getEstablishedRuns(points);
   const peakPoint = findPeak(points);
-  const peak = peakPoint && coords[points.indexOf(peakPoint)];
+  const peakIndex = peakPoint ? points.indexOf(peakPoint) : -1;
+  const peak = peakIndex >= minIndex ? coords[peakIndex] : null;
   const lastCoord = coords[coords.length - 1];
-  const active = activeIndex === null ? null : coords[activeIndex];
-  // a pointer is followed exactly; a point picked any other way is marked where it was published
-  const targetX = active && Math.max(0, pointerX ?? active.x);
-  const cursorX = useCursorX(targetX, pointerX !== null);
-  // the marker rides the staircase, so on its way between two points it stays on the line
-  const cursorY = useTransform(
-    cursorX,
-    (value) => (coords.findLast((coord) => coord.x <= value) ?? coords[0]).y,
+  const isActiveInView = activeIndex !== null && activeIndex >= minIndex;
+  const active = isActiveInView ? coords[activeIndex] : null;
+  const targetX = active ? Math.max(0, active.x) : null;
+  const cursorX = useCursorX(targetX);
+  const cursorY = useTransform(cursorX, (value) =>
+    active && Math.abs(value - Math.max(0, active.x)) < 0.5
+      ? active.y
+      : getLineY(coords, value),
   );
 
   return (
@@ -240,6 +271,21 @@ const Plot: FC<{
       <defs>
         <clipPath id={clipId}>
           <rect y={-GUTTER.top} width={width} height={height + GUTTER.top} />
+        </clipPath>
+        <clipPath id={`${clipId}-established`}>
+          {establishedRuns.map(([first, last]) => {
+            const x0 = coords[first].x;
+            const x1 = coords[last + 1]?.x ?? width;
+            return (
+              <rect
+                key={first}
+                x={x0}
+                y={-GUTTER.top}
+                width={Math.max(0, x1 - x0)}
+                height={height + GUTTER.top + GUTTER.bottom}
+              />
+            );
+          })}
         </clipPath>
         <clipPath id={`${clipId}-past`}>
           {targetX === null ? (
@@ -261,7 +307,7 @@ const Plot: FC<{
         {getRatingTicks(rating, Math.max(3, Math.floor(height / 44))).map(
           (tick) => (
             <g key={tick} transform={`translate(0,${y(tick)})`}>
-              <line x2={width} className="stroke-border" />
+              <line x2={width} className="stroke-border/60" />
               <text
                 x={width + 8}
                 dominantBaseline="central"
@@ -288,38 +334,39 @@ const Plot: FC<{
         )}
         <g clipPath={`url(#${clipId})`}>
           {/* what came after the cursor steps back, so the eye stays on the picked moment */}
-          <g className={cn(targetX !== null && 'opacity-30')}>
-            <ChartLine line={line} established={established} />
+          <g
+            className={cn(
+              'transition-opacity duration-150 motion-reduce:transition-none',
+              targetX !== null && 'opacity-30',
+            )}
+          >
+            <ChartLine
+              line={line}
+              establishedClipId={`${clipId}-established`}
+            />
           </g>
           <g clipPath={`url(#${clipId}-past)`}>
             <path
               d={`${line}V${height}H${coords[0].x}Z`}
               fill={`url(#${clipId}-fade)`}
             />
-            <ChartLine line={line} established={established} />
+            <ChartLine
+              line={line}
+              establishedClipId={`${clipId}-established`}
+            />
           </g>
-          {peak && (
-            <g transform={`translate(${peak.x},${peak.y})`}>
-              <circle r={2.5} className="fill-background stroke-foreground" />
-              <text
-                y={-8}
-                textAnchor={
-                  peak.x < 48 ? 'start' : peak.x > width - 48 ? 'end' : 'middle'
-                }
-                className="fill-muted-foreground"
-              >
-                {t('peak', { rating: peakPoint.rating })}
-              </text>
-            </g>
+          {peak && peakPoint && (
+            <PeakMarker
+              coord={peak}
+              rating={peakPoint.rating}
+              width={width}
+              isDimmed={targetX !== null}
+            />
           )}
         </g>
         {targetX !== null ? (
           <m.g style={{ x: cursorX }}>
-            <line
-              y1={-GUTTER.top}
-              y2={height}
-              className="stroke-foreground/40"
-            />
+            <line y1={0} y2={height} className="stroke-foreground/40" />
             <m.circle
               cy={cursorY}
               r={4}
@@ -339,26 +386,56 @@ const Plot: FC<{
   );
 };
 
-// the whole staircase is drawn faint and dashed, and its established stretches solid on top
-const ChartLine: FC<{ line: string; established: string[] }> = ({
-  line,
-  established,
-}) => (
-  <g fill="none" strokeLinejoin="round">
-    <path d={line} strokeDasharray="1 3" className="stroke-muted-foreground" />
-    {established.map((path) => (
-      <path
-        key={path}
-        d={path}
-        strokeWidth={1.5}
-        className="stroke-foreground"
+const PeakMarker: FC<{
+  coord: { x: number; y: number };
+  rating: number;
+  width: number;
+  isDimmed: boolean;
+}> = ({ coord, rating, width, isDimmed }) => {
+  const t = useTranslations('Player.Rating');
+  return (
+    <g
+      transform={`translate(${coord.x},${coord.y})`}
+      className={cn(
+        'transition-opacity duration-150 motion-reduce:transition-none',
+        isDimmed && 'opacity-25',
+      )}
+    >
+      <circle
+        r={2.5}
+        className="fill-background stroke-foreground stroke-[1.5]"
       />
-    ))}
+      <text
+        y={-8}
+        textAnchor={
+          coord.x < 48 ? 'start' : coord.x > width - 48 ? 'end' : 'middle'
+        }
+        className="fill-muted-foreground"
+      >
+        {t('peak', { rating })}
+      </text>
+    </g>
+  );
+};
+
+// the whole line is drawn faint and dashed, and its established stretches solid on top
+const ChartLine: FC<{ line: string; establishedClipId: string }> = ({
+  line,
+  establishedClipId,
+}) => (
+  <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+    <path d={line} strokeDasharray="1 3" className="stroke-muted-foreground" />
+    <path
+      d={line}
+      strokeWidth={1.5}
+      clipPath={`url(#${establishedClipId})`}
+      className="stroke-foreground"
+    />
   </g>
 );
 
-/** where the cursor is drawn: glued to a pointer, gliding between points picked any other way */
-function useCursorX(target: number | null, isPointerDriven: boolean) {
+/** glides the cursor between selected points, appearing immediately on first entry */
+function useCursorX(target: number | null) {
   const shouldReduceMotion = useReducedMotion();
   const x = useSpring(target ?? 0, CURSOR_SPRING);
   const isShownRef = useRef(false);
@@ -368,44 +445,90 @@ function useCursorX(target: number | null, isPointerDriven: boolean) {
       isShownRef.current = false;
       return;
     }
-    // it has nowhere to glide from when it has only just appeared
-    if (isPointerDriven || shouldReduceMotion || !isShownRef.current) {
+    if (shouldReduceMotion || !isShownRef.current) {
       x.jump(target);
     } else {
       x.set(target);
     }
     isShownRef.current = true;
-  }, [target, isPointerDriven, shouldReduceMotion, x]);
+  }, [target, shouldReduceMotion, x]);
 
   return x;
 }
 
-/** eases the drawn domain towards a new one, from wherever it is at that moment */
-function useEased(start: number, min: number, max: number) {
+/** springs the drawn domain towards a new one, settling on exact target values */
+function useEased(
+  origin: number,
+  span: number,
+  start: number,
+  min: number,
+  max: number,
+) {
   const shouldReduceMotion = useReducedMotion();
+  const safeSpan = Math.max(1, span);
+  const startRatio = (start - origin) / safeSpan;
+  const startSpring = useSpring(startRatio, DOMAIN_SPRING);
+  const minSpring = useSpring(min, DOMAIN_SPRING);
+  const maxSpring = useSpring(max, DOMAIN_SPRING);
   const [values, setValues] = useState([start, min, max]);
-  const valuesRef = useRef(values);
 
   useEffect(() => {
-    const from = valuesRef.current;
-    const to = [start, min, max];
-    if (shouldReduceMotion || to.every((value, i) => value === from[i])) {
-      valuesRef.current = to;
+    if (shouldReduceMotion) {
+      startSpring.jump(startRatio);
+      minSpring.jump(min);
+      maxSpring.jump(max);
       return;
     }
-    const controls = animate(0, 1, {
-      type: 'spring',
-      bounce: 0,
-      duration: 0.5,
-      onUpdate: (progress) => {
-        valuesRef.current = to.map(
-          (value, i) => from[i] + (value - from[i]) * progress,
+    startSpring.set(startRatio);
+    minSpring.set(min);
+    maxSpring.set(max);
+  }, [
+    startRatio,
+    min,
+    max,
+    shouldReduceMotion,
+    startSpring,
+    minSpring,
+    maxSpring,
+  ]);
+
+  useEffect(() => {
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const isSettled =
+          !startSpring.isAnimating() &&
+          !minSpring.isAnimating() &&
+          !maxSpring.isAnimating();
+        setValues(
+          isSettled
+            ? [start, min, max]
+            : [
+                origin + startSpring.get() * safeSpan,
+                minSpring.get(),
+                maxSpring.get(),
+              ],
         );
-        setValues(valuesRef.current);
-      },
-    });
-    return () => controls.stop();
-  }, [start, min, max, shouldReduceMotion]);
+      });
+    };
+    const unsubStart = startSpring.on('change', schedule);
+    const unsubMin = minSpring.on('change', schedule);
+    const unsubMax = maxSpring.on('change', schedule);
+    const unsubStartDone = startSpring.on('animationComplete', schedule);
+    const unsubMinDone = minSpring.on('animationComplete', schedule);
+    const unsubMaxDone = maxSpring.on('animationComplete', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      unsubStart();
+      unsubMin();
+      unsubMax();
+      unsubStartDone();
+      unsubMinDone();
+      unsubMaxDone();
+    };
+  }, [origin, safeSpan, start, min, max, startSpring, minSpring, maxSpring]);
 
   return shouldReduceMotion ? [start, min, max] : values;
 }

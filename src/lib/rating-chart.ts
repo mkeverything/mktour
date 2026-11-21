@@ -38,6 +38,16 @@ export const getIndexAt = (points: RatingPoint[], time: number) =>
     points.findLastIndex((point) => point.publishedAt.getTime() <= time),
   );
 
+/** index of the rating point closest in time to `time` */
+export const getNearestIndex = (points: RatingPoint[], time: number) => {
+  const at = getIndexAt(points, time);
+  const next = points[at + 1];
+  if (!next) return at;
+  const distToAt = Math.abs(time - points[at].publishedAt.getTime());
+  const distToNext = Math.abs(next.publishedAt.getTime() - time);
+  return distToNext < distToAt ? at + 1 : at;
+};
+
 export const getRatingDomain = (ratings: number[]): Domain => {
   const min = Math.min(...ratings);
   const max = Math.max(...ratings);
@@ -85,11 +95,30 @@ export const scaleLinear =
   (value: number) =>
     r0 + ((value - d0) / (d1 - d0)) * (r1 - r0);
 
-/** a staircase through the points that holds the last value until `endX` */
-export const getStepPath = (points: { x: number; y: number }[], endX: number) =>
-  points
-    .map(({ x, y }, i) => (i === 0 ? `M${x},${y}` : `H${x}V${y}`))
-    .join('') + `H${endX}`;
+/** polyline through the points that holds the last value flat to `endX` */
+export const getRatingPath = (
+  points: readonly { x: number; y: number }[],
+  endX: number,
+) => {
+  if (!points.length) return '';
+  const path = points
+    .map(({ x, y }, i) => `${i === 0 ? 'M' : 'L'}${x},${y}`)
+    .join('');
+  return endX > points[points.length - 1].x ? `${path}H${endX}` : path;
+};
+
+/** y coordinate on the polyline at `x`, holding the last value past its end */
+export const getLineY = (
+  points: readonly { x: number; y: number }[],
+  x: number,
+) => {
+  const index = points.findLastIndex((point) => point.x <= x);
+  if (index === -1) return points[0].y;
+  const a = points[index];
+  const b = points[index + 1];
+  if (!b || b.x === a.x) return a.y;
+  return a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y);
+};
 
 /** stretches of consecutive established ratings, as inclusive index pairs */
 export const getEstablishedRuns = (points: RatingPoint[]) => {

@@ -4,10 +4,12 @@ import {
   findPeak,
   getEstablishedRuns,
   getIndexAt,
+  getLineY,
   getMonthTicks,
+  getNearestIndex,
   getRatingDomain,
+  getRatingPath,
   getRatingTicks,
-  getStepPath,
   toRatingPoints,
 } from '@/lib/rating-chart';
 
@@ -90,16 +92,20 @@ describe('rating chart', () => {
     ).toEqual([2024, 2025, 2026]);
   });
 
-  test('the staircase holds each rating until the next one, and the last until the end', () => {
-    expect(
-      getStepPath(
-        [
-          { x: 0, y: 10 },
-          { x: 5, y: 4 },
-          { x: 8, y: 6 },
-        ],
-        12,
-      ),
-    ).toBe('M0,10H5V4H8V6H12');
+  test('nearest point picks whichever published rating is closest in time', () => {
+    const nearestOn = (day: number) =>
+      getNearestIndex(points, START + day * DAY);
+    expect([-1, 0, 3, 4, 7, 100].map(nearestOn)).toEqual([0, 0, 0, 1, 1, 4]);
+  });
+
+  test('the polyline connects the points directly and holds the final value to the end', () => {
+    const coords = [
+      { x: 0, y: 10 },
+      { x: 5, y: 4 },
+      { x: 8, y: 6 },
+    ];
+    expect(getRatingPath(coords, 12)).toBe('M0,10L5,4L8,6H12');
+    expect(getLineY(coords, 2.5)).toBe(7);
+    expect(getLineY(coords, 10)).toBe(6);
   });
 });
