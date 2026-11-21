@@ -27,4 +27,26 @@ const Section: FC<
   );
 };
 
+export const SidebarBlock: FC<
+  PropsWithChildren<{
+    title: ReactNode;
+    isMock?: boolean;
+  }>
+> = ({ title, isMock, children }) => {
+  const t = useTranslations('Player.Page');
+  return (
+    <section className="flex flex-col gap-2.5">
+      <h2 className="text-muted-foreground flex min-w-0 items-baseline gap-1.5 text-xs font-normal">
+        {title}
+        {isMock && (
+          <span className="ml-auto shrink-0 rounded-sm border border-dashed px-1.5 text-xs font-normal">
+            {t('mock')}
+          </span>
+        )}
+      </h2>
+      {children}
+    </section>
+  );
+};
+
 export default Section;

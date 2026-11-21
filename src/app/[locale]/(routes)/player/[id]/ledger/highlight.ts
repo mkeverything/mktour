@@ -9,7 +9,7 @@ import type { Dispatch, PointerEvent, SetStateAction } from 'react';
 export type Highlight = {
   tournamentId: string | null;
   pointIndex: number | null;
-  source: 'chart' | 'list' | 'medals';
+  source: 'chart' | 'list';
 } | null;
 
 export type SetHighlight = Dispatch<SetStateAction<Highlight>>;

@@ -6,9 +6,10 @@ import {
   BestVictories,
   MostPlayed,
 } from '@/app/[locale]/(routes)/player/[id]/ledger/opponents';
+import { BestPerformance } from '@/app/[locale]/(routes)/player/[id]/ledger/performance';
 import RatingHistory from '@/app/[locale]/(routes)/player/[id]/ledger/rating-history';
 import {
-  Games,
+  ByColour,
   VsYou,
 } from '@/app/[locale]/(routes)/player/[id]/ledger/records';
 import TournamentResults from '@/app/[locale]/(routes)/player/[id]/ledger/tournament-results';
@@ -34,8 +35,8 @@ import { FC, ReactNode, useRef, useState } from 'react';
 
 /**
  * laid out like the club page, a column for each question: who the player is,
- * how they got here, and who they play. the chart, the tournaments and the
- * medals show the same tournaments, so pointing at one marks it in the chart and the list
+ * how they got here, and who they play. the chart and the list show the same
+ * tournaments, so pointing at one marks it in the other
  */
 const Ledger: FC<PlayerPageDesignProps> = ({ player, club, edit, actions }) => {
   const { points, latest } = usePlayerRating(player.id);
@@ -59,7 +60,8 @@ const Ledger: FC<PlayerPageDesignProps> = ({ player, club, edit, actions }) => {
             latest={latest}
             liveTournament={liveTournament}
           />
-          <Games playerId={player.id} />
+          <Medals rows={rows} />
+          <BestPerformance player={player} rows={rows} points={points} />
           <VsYou player={player} />
         </div>
       }
@@ -90,11 +92,11 @@ const Ledger: FC<PlayerPageDesignProps> = ({ player, club, edit, actions }) => {
               chartRef={chartRef}
             />
           </div>
-          {/* -mx-1.5/px-1.5 gives scaled medals and focus rings 6px inside the scroll clip without shifting the column */}
+          {/* -mx-1.5/px-1.5 gives focus rings 6px inside the scroll clip without shifting the column */}
           <div className="lg:small-scrollbar relative flex min-w-0 flex-col gap-8 lg:-mx-1.5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:px-1.5">
             <MostPlayed player={player} />
             <BestVictories player={player} />
-            <Medals rows={rows} setHighlight={setHighlight} />
+            <ByColour playerId={player.id} />
           </div>
         </div>
       )}
@@ -151,15 +153,17 @@ const Identity: FC<
 );
 
 const ClubLink: FC<Pick<PlayerPageDesignProps, 'club'>> = ({ club }) => (
-  <Link
-    href={`/clubs/${club.id}`}
-    className="focus-visible:ring-ring/50 flex items-center gap-2 rounded-sm border-b pt-2 pb-4 text-balance outline-none *:transition-opacity hover:*:opacity-70 focus-visible:ring-[3px] active:*:opacity-50 active:*:transition-none"
-  >
-    <Home aria-hidden className="text-muted-foreground size-4 shrink-0" />
-    <span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
-      {club.name}
-    </span>
-  </Link>
+  <div className="border-b pt-1 pb-3">
+    <Link
+      href={`/clubs/${club.id}`}
+      className="focus-visible:ring-ring/50 -mx-1 flex items-center gap-2 rounded-sm px-1 py-1 text-balance outline-none *:transition-opacity hover:*:opacity-70 focus-visible:ring-[3px] active:*:opacity-50 active:*:transition-none"
+    >
+      <Home aria-hidden className="text-muted-foreground size-4 shrink-0" />
+      <span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
+        {club.name}
+      </span>
+    </Link>
+  </div>
 );
 
 // a pair of figures labelled like the records under them, so the name alone stands out

@@ -1,40 +1,42 @@
 import { Count } from '@/app/[locale]/(routes)/clubs/[id]/club-panel';
-import type { SetHighlight } from '@/app/[locale]/(routes)/player/[id]/ledger/highlight';
-import Section from '@/app/[locale]/(routes)/player/[id]/ledger/section';
+import { SidebarBlock } from '@/app/[locale]/(routes)/player/[id]/ledger/section';
 import { getTournamentState } from '@/app/[locale]/(routes)/player/[id]/tournament-state';
 import type { PlayerResultRow } from '@/app/[locale]/(routes)/player/[id]/use-player-results-rows';
 import Medal from '@/app/[locale]/(routes)/tournaments/[id]/dashboard/medal';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { useFormatDate } from '@/components/hooks/use-format-date';
 import { useTournamentTitle } from '@/components/hooks/use-tournament-fallback-title';
+import { Portal as TooltipPortal } from '@radix-ui/react-tooltip';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { FC } from 'react';
 
 const PODIUM_PLACES = [1, 2, 3];
 
-/** every medal won, golds first, each one standing for its tournament */
-const Medals: FC<{
-  rows: PlayerResultRow[];
-  setHighlight: SetHighlight;
-}> = ({ rows, setHighlight }) => {
+/** every medal won, golds first, each one naming its tournament on hover */
+const Medals: FC<{ rows: PlayerResultRow[] }> = ({ rows }) => {
   const t = useTranslations('Player.Page');
   const getTitle = useTournamentTitle();
-  const medals = rows.flatMap((row) => {
-    const { place } = row.unit;
-    return getTournamentState(row.tournament) === 'finished' &&
-      place !== null &&
-      PODIUM_PLACES.includes(place)
-      ? [{ row, place }]
-      : [];
-  });
+  const formatDate = useFormatDate();
+  const medals = rows
+    .flatMap((row) => {
+      const { place } = row.unit;
+      return getTournamentState(row.tournament) === 'finished' &&
+        place !== null &&
+        PODIUM_PLACES.includes(place)
+        ? [{ row, place }]
+        : [];
+    })
+    .sort((a, b) => a.place - b.place);
   if (!medals.length) return null;
 
-  const mark = ({ tournament, pointIndex }: PlayerResultRow) =>
-    setHighlight({ tournamentId: tournament.id, pointIndex, source: 'medals' });
-  const clear = () =>
-    setHighlight((current) => (current?.source === 'medals' ? null : current));
-
   return (
-    <Section
+    <SidebarBlock
       title={
         <>
           {t('medals')}
@@ -42,36 +44,38 @@ const Medals: FC<{
         </>
       }
     >
-      {/* clearing on the group keeps the chart gliding across gaps between medals instead of flickering */}
-      <div
-        className="-mt-1.5 flex w-fit max-w-full flex-wrap gap-x-3 gap-y-1.5 py-1.5"
-        onPointerLeave={(event) => event.pointerType === 'mouse' && clear()}
-        onBlur={(event) =>
-          !event.currentTarget.contains(event.relatedTarget) && clear()
-        }
-      >
-        {PODIUM_PLACES.map((place) => (
-          <div key={place} className="flex flex-wrap gap-1 empty:hidden">
-            {medals
-              .filter((medal) => medal.place === place)
-              .map(({ row }) => (
+      <TooltipProvider delayDuration={300} disableHoverableContent>
+        <div className="-mt-1.5 flex w-fit max-w-full flex-wrap gap-1 py-1.5">
+          {medals.map(({ row, place }) => (
+            <Tooltip key={row.tournament.id}>
+              <TooltipTrigger asChild>
                 <Link
-                  key={row.tournament.id}
                   href={`/tournaments/${row.tournament.id}`}
                   aria-label={getTitle(row.tournament)}
-                  onPointerEnter={(event) =>
-                    event.pointerType === 'mouse' && mark(row)
-                  }
-                  onFocus={() => mark(row)}
                   className="focus-visible:ring-ring/50 inline-flex rounded-full transition-transform duration-150 ease-out outline-none hover:scale-115 focus-visible:ring-[3px] active:scale-95 active:transition-none motion-reduce:transition-none"
                 >
                   <Medal place={place} className="size-3.5" />
                 </Link>
-              ))}
-          </div>
-        ))}
-      </div>
-    </Section>
+              </TooltipTrigger>
+              <TooltipPortal>
+                <TooltipContent
+                  sideOffset={6}
+                  collisionPadding={8}
+                  className="max-w-56 px-2.5 py-1 text-xs text-balance"
+                >
+                  {getTitle(row.tournament)}
+                  {row.tournament.title && (
+                    <span className="text-muted-foreground block">
+                      {formatDate(row.tournament.date, 'short')}
+                    </span>
+                  )}
+                </TooltipContent>
+              </TooltipPortal>
+            </Tooltip>
+          ))}
+        </div>
+      </TooltipProvider>
+    </SidebarBlock>
   );
 };
 
