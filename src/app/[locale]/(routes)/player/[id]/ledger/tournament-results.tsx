@@ -2,7 +2,11 @@ import {
   Count,
   PanelScroller,
 } from '@/app/[locale]/(routes)/clubs/[id]/club-panel';
-import type { ActivePoint } from '@/app/[locale]/(routes)/player/[id]/ledger/ledger';
+import {
+  highlightOn,
+  type Highlight,
+  type SetHighlight,
+} from '@/app/[locale]/(routes)/player/[id]/ledger/highlight';
 import Section from '@/app/[locale]/(routes)/player/[id]/ledger/section';
 import RatingDelta from '@/app/[locale]/(routes)/player/[id]/rating-delta';
 import ResultScore from '@/app/[locale]/(routes)/player/[id]/result-score';
@@ -23,23 +27,16 @@ import {
 import type { RatingPoint } from '@/lib/rating-chart';
 import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
-import {
-  Dispatch,
-  FC,
-  RefObject,
-  SetStateAction,
-  useEffect,
-  useRef,
-} from 'react';
+import { FC, RefObject, useEffect, useRef } from 'react';
 
 /** every tournament the player entered, as on the club page, each with how it went for them */
 const TournamentResults: FC<{
   playerId: string;
   points: RatingPoint[];
-  active: ActivePoint;
-  setActive: Dispatch<SetStateAction<ActivePoint>>;
+  highlight: Highlight;
+  setHighlight: SetHighlight;
   chartRef: RefObject<HTMLDivElement | null>;
-}> = ({ playerId, points, active, setActive, chartRef }) => {
+}> = ({ playerId, points, highlight, setHighlight, chartRef }) => {
   const t = useTranslations('Player.Page');
   const panelRef = useRef<HTMLElement>(null);
   const isColumnLayout = useMediaQuery('(min-width: 1024px)', false);
@@ -47,16 +44,17 @@ const TournamentResults: FC<{
   const { rows, hasNextPage, isFetchingNextPage, fetchNextPage } =
     usePlayerResultRows(playerId, points);
 
-  // the chart picked a point: bring its tournament into view. on a phone the
-  // page is the scroller and the chart follows it instead, so nothing moves there
+  // a tournament picked elsewhere is brought into view. on a phone the page is
+  // the scroller and the chart follows it instead, so nothing moves there
   useEffect(() => {
-    if (active?.source !== 'chart' || !isColumnLayout) return;
+    if (!highlight?.tournamentId || highlight.source === 'list') return;
+    if (!isColumnLayout) return;
     panelRef.current
-      ?.querySelector(`[data-point="${active.index}"]`)
+      ?.querySelector(`[data-tournament="${highlight.tournamentId}"]`)
       ?.scrollIntoView({ block: 'nearest' });
-  }, [active, isColumnLayout]);
+  }, [highlight, isColumnLayout]);
 
-  // on a phone nothing hovers: the row passing under the pinned chart marks its point, if it has one
+  // on a phone nothing hovers: the row passing under the pinned chart is the one highlighted
   useEffect(() => {
     const panel = panelRef.current;
     if (isColumnLayout || !panel) return;
@@ -66,19 +64,24 @@ const TournamentResults: FC<{
       frame = requestAnimationFrame(() => {
         const pinnedBottom =
           chartRef.current?.getBoundingClientRect().bottom ?? 0;
-        const point =
-          panel.getBoundingClientRect().top < pinnedBottom
-            ? [...panel.querySelectorAll<HTMLElement>('[data-row]')].find(
-                (row) => row.getBoundingClientRect().bottom > pinnedBottom,
-              )?.dataset.point
-            : undefined;
-        const index = point === undefined ? null : Number(point);
-        setActive((current) =>
-          index === null
+        const { tournament: tournamentId, point } =
+          (panel.getBoundingClientRect().top < pinnedBottom
+            ? [
+                ...panel.querySelectorAll<HTMLElement>('[data-tournament]'),
+              ].find((row) => row.getBoundingClientRect().bottom > pinnedBottom)
+            : undefined
+          )?.dataset ?? {};
+        setHighlight((current) =>
+          !tournamentId
             ? null
-            : current?.source === 'table' && current.index === index
+            : current?.source === 'list' &&
+                current.tournamentId === tournamentId
               ? current
-              : { index, source: 'table' },
+              : {
+                  tournamentId,
+                  pointIndex: point === undefined ? null : Number(point),
+                  source: 'list',
+                },
         );
       });
     };
@@ -87,7 +90,7 @@ const TournamentResults: FC<{
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', follow, { capture: true });
     };
-  }, [isColumnLayout, setActive, chartRef]);
+  }, [isColumnLayout, setHighlight, chartRef]);
 
   return (
     <Section
@@ -116,10 +119,11 @@ const TournamentResults: FC<{
               key={row.tournament.id}
               row={row}
               point={points[row.pointIndex ?? -1]}
-              isActive={
-                active?.source === 'chart' && active.index === row.pointIndex
+              isHighlighted={
+                highlight?.tournamentId === row.tournament.id &&
+                highlight.source !== 'list'
               }
-              setActive={setActive}
+              setHighlight={setHighlight}
             />
           )}
         </TournamentMonths>
@@ -128,35 +132,26 @@ const TournamentResults: FC<{
   );
 };
 
-/** the club page's tournament row, ending in how it went for the player and tied to the rating point it published. one that published none leaves the chart at rest */
+/** the club page's tournament row, ending in how it went for the player. it highlights its tournament, and one that published no rating point leaves the chart at rest */
 const ResultRow: FC<{
   row: PlayerResultRow;
   point?: RatingPoint;
-  isActive: boolean;
-  setActive: Dispatch<SetStateAction<ActivePoint>>;
-}> = ({ row, point, isActive, setActive }) => {
+  isHighlighted: boolean;
+  setHighlight: SetHighlight;
+}> = ({ row, point, isHighlighted, setHighlight }) => {
   const { tournament, pointIndex } = row;
   const state = getTournamentState(tournament);
-  const mark = () =>
-    setActive(
-      pointIndex === null ? null : { index: pointIndex, source: 'table' },
-    );
 
   return (
     <TournamentRow
       tournament={tournament}
       isRatedImplied={point?.delta != null}
-      data-row
+      data-tournament={tournament.id}
       data-point={pointIndex ?? undefined}
-      onPointerEnter={(event) => event.pointerType === 'mouse' && mark()}
-      onPointerLeave={(event) =>
-        event.pointerType === 'mouse' && setActive(null)
-      }
-      onFocus={mark}
-      onBlur={() => setActive(null)}
+      {...highlightOn(row, 'list', setHighlight)}
       className={cn(
         'focus-visible:bg-muted/50 scroll-mt-8 outline-none',
-        isActive && 'bg-muted/50 transition-none',
+        isHighlighted && 'bg-muted/50 transition-none',
       )}
     >
       {state !== 'upcoming' && (

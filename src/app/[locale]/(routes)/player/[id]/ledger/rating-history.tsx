@@ -1,4 +1,7 @@
-import type { ActivePoint } from '@/app/[locale]/(routes)/player/[id]/ledger/ledger';
+import type {
+  Highlight,
+  SetHighlight,
+} from '@/app/[locale]/(routes)/player/[id]/ledger/highlight';
 import Section from '@/app/[locale]/(routes)/player/[id]/ledger/section';
 import RatingDelta from '@/app/[locale]/(routes)/player/[id]/rating-delta';
 import { useRatingPointLabel } from '@/app/[locale]/(routes)/player/[id]/use-rating-point-label';
@@ -6,7 +9,7 @@ import RatingChart from '@/components/rating-chart';
 import type { RatingPoint } from '@/lib/rating-chart';
 import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
-import { Dispatch, FC, RefObject, SetStateAction, useState } from 'react';
+import { FC, RefObject, useState } from 'react';
 
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
@@ -14,13 +17,14 @@ const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 const RatingHistory: FC<{
   ref: RefObject<HTMLDivElement | null>;
   points: RatingPoint[];
-  active: ActivePoint;
-  setActive: Dispatch<SetStateAction<ActivePoint>>;
-}> = ({ ref, points, active, setActive }) => {
+  highlight: Highlight;
+  setHighlight: SetHighlight;
+}> = ({ ref, points, highlight, setHighlight }) => {
   const t = useTranslations('Player');
   const getLabel = useRatingPointLabel();
   const [range, setRange] = useState<'year' | 'all'>('all');
-  const point = active && points[active.index];
+  const pointIndex = highlight?.pointIndex ?? null;
+  const point = pointIndex === null ? null : points[pointIndex];
 
   if (points.length < 2)
     return (
@@ -81,9 +85,17 @@ const RatingHistory: FC<{
       <RatingChart
         points={points}
         period={range === 'year' ? YEAR_MS : undefined}
-        activeIndex={active?.index ?? null}
+        activeIndex={pointIndex}
         onActiveIndexChange={(index) =>
-          setActive(index === null ? null : { index, source: 'chart' })
+          setHighlight(
+            index === null
+              ? null
+              : {
+                  tournamentId: points[index].tournament?.id ?? null,
+                  pointIndex: index,
+                  source: 'chart',
+                },
+          )
         }
         label={t('Rating.history')}
         className="h-32 lg:h-[clamp(14rem,34svh,24rem)]"

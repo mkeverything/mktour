@@ -1,5 +1,7 @@
 'use client';
 
+import type { Highlight } from '@/app/[locale]/(routes)/player/[id]/ledger/highlight';
+import Medals from '@/app/[locale]/(routes)/player/[id]/ledger/medals';
 import {
   BestVictories,
   MostPlayed,
@@ -28,21 +30,15 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { FC, ReactNode, useRef, useState } from 'react';
 
-// who picked the highlighted rating point: the list follows the chart, never itself
-export type ActivePoint = {
-  index: number;
-  source: 'chart' | 'table';
-} | null;
-
 /**
  * laid out like the club page, a column for each question: who the player is,
- * how they got here, and who they play. the chart and the tournaments are one
- * series, so pointing at either marks the other
+ * how they got here, and who they play. the chart, the tournaments and the
+ * medals show the same tournaments, so pointing at one marks it in the chart and the list
  */
 const Ledger: FC<PlayerPageDesignProps> = ({ player, club, edit, actions }) => {
   const { points, latest } = usePlayerRating(player.id);
   const { rows, isPending } = usePlayerResultRows(player.id, points);
-  const [active, setActive] = useState<ActivePoint>(null);
+  const [highlight, setHighlight] = useState<Highlight>(null);
   const chartRef = useRef<HTMLDivElement>(null);
   const isNew = !isPending && !rows.length && points.length < 2;
 
@@ -71,20 +67,21 @@ const Ledger: FC<PlayerPageDesignProps> = ({ player, club, edit, actions }) => {
             <RatingHistory
               ref={chartRef}
               points={points}
-              active={active}
-              setActive={setActive}
+              highlight={highlight}
+              setHighlight={setHighlight}
             />
             <TournamentResults
               playerId={player.id}
               points={points}
-              active={active}
-              setActive={setActive}
+              highlight={highlight}
+              setHighlight={setHighlight}
               chartRef={chartRef}
             />
           </div>
           <div className="lg:small-scrollbar flex min-w-0 flex-col gap-8 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
             <MostPlayed player={player} />
             <BestVictories player={player} />
+            <Medals rows={rows} setHighlight={setHighlight} />
           </div>
         </div>
       )}
@@ -126,7 +123,7 @@ const Identity: FC<PlayerPageDesignProps & { latest?: RatingPoint }> = ({
           >
             {player.nickname}
           </h1>
-          {edit && <div className="-mt-0.5 -mr-2.5 shrink-0">{edit}</div>}
+          {edit && <div className="shrink-0">{edit}</div>}
         </div>
         {player.realname && (
           <span className="text-muted-foreground text-sm">
@@ -144,7 +141,7 @@ const Identity: FC<PlayerPageDesignProps & { latest?: RatingPoint }> = ({
 const ClubLink: FC<Pick<PlayerPageDesignProps, 'club'>> = ({ club }) => (
   <Link
     href={`/clubs/${club.id}`}
-    className="flex items-center gap-3 border-b pt-2 pb-4 text-balance transition-opacity hover:opacity-70"
+    className="flex items-center gap-3 border-b pt-2 pb-4 text-balance *:transition-opacity hover:*:opacity-70"
   >
     <Home aria-hidden className="text-muted-foreground size-5 shrink-0" />
     <span className="line-clamp-2 min-w-0 text-sm font-medium break-words">

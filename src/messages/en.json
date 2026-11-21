@@ -244,6 +244,7 @@
       "noTournamentsHint": "results and rating history will appear here after the first one",
       "mostPlayed": "most played",
       "bestVictories": "best victories",
+      "medals": "medals",
       "mock": "mock data",
       "place": "{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} of {count}"
     }
