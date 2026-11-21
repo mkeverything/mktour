@@ -71,7 +71,7 @@ export const TournamentRow: FC<
     <Link
       href={`/tournaments/${tournament.id}`}
       className={cn(
-        'hover:bg-muted/50 active:bg-muted grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 px-4 py-3 transition-colors active:transition-none',
+        'hover:bg-muted/50 focus-visible:bg-muted/50 active:bg-muted grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 px-4 py-3 transition-colors outline-none active:transition-none',
         className,
       )}
       {...props}

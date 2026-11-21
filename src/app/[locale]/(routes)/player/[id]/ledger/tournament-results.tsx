@@ -41,7 +41,7 @@ const TournamentResults: FC<{
   const panelRef = useRef<HTMLElement>(null);
   const isColumnLayout = useMediaQuery('(min-width: 1024px)', false);
   const { data: stats } = usePlayerStats(playerId);
-  const { rows, hasNextPage, isFetchingNextPage, fetchNextPage } =
+  const { rows, isPending, hasNextPage, isFetchingNextPage, fetchNextPage } =
     usePlayerResultRows(playerId, points);
 
   // a tournament picked elsewhere is brought into view. on a phone the page is
@@ -71,18 +71,21 @@ const TournamentResults: FC<{
               ].find((row) => row.getBoundingClientRect().bottom > pinnedBottom)
             : undefined
           )?.dataset ?? {};
-        setHighlight((current) =>
-          !tournamentId
-            ? null
-            : current?.source === 'list' &&
-                current.tournamentId === tournamentId
-              ? current
-              : {
-                  tournamentId,
-                  pointIndex: point === undefined ? null : Number(point),
-                  source: 'list',
-                },
-        );
+        setHighlight((current) => {
+          if (current?.source === 'chart') return current;
+          if (!tournamentId) return null;
+          if (
+            current?.source === 'list' &&
+            current.tournamentId === tournamentId
+          ) {
+            return current;
+          }
+          return {
+            tournamentId,
+            pointIndex: point === undefined ? null : Number(point),
+            source: 'list',
+          };
+        });
       });
     };
     window.addEventListener('scroll', follow, { capture: true, passive: true });
@@ -109,7 +112,11 @@ const TournamentResults: FC<{
         fetchNextPage={fetchNextPage}
         skeleton={<SkeletonList length={3} className="mt-2 h-16" />}
       >
-        {!rows.length && <Empty>{t('noTournaments')}</Empty>}
+        {isPending ? (
+          <SkeletonList length={5} className="h-16" />
+        ) : (
+          !rows.length && <Empty>{t('noTournaments')}</Empty>
+        )}
         <TournamentMonths
           items={rows}
           getDate={({ tournament }) => tournament.date}
@@ -150,7 +157,7 @@ const ResultRow: FC<{
       data-point={pointIndex ?? undefined}
       {...highlightOn(row, 'list', setHighlight)}
       className={cn(
-        'focus-visible:bg-muted/50 scroll-mt-8 outline-none',
+        'scroll-mt-8',
         isHighlighted && 'bg-muted/50 transition-none',
       )}
     >
@@ -194,9 +201,7 @@ const ResultStats: FC<{
         </span>
       )}
       <ResultScore {...unit} />
-      {point?.delta != null && (
-        <RatingDelta value={point.delta} className="text-foreground" />
-      )}
+      {point?.delta != null && <RatingDelta value={point.delta} />}
     </>
   );
 };

@@ -13,8 +13,8 @@ const Block: FC<PropsWithChildren<{ title: ReactNode }>> = ({
   title,
   children,
 }) => (
-  <section className="flex flex-col gap-3">
-    <h2 className="text-muted-foreground flex items-baseline gap-1.5 text-xs font-normal">
+  <section className="flex flex-col gap-2">
+    <h2 className="text-muted-foreground flex min-w-0 items-baseline gap-1.5 text-xs font-normal">
       {title}
     </h2>
     {children}
@@ -30,7 +30,7 @@ export const Games: FC<{ playerId: string }> = ({ playerId }) => {
     <Block
       title={
         <>
-          {t('record')}
+          <span className="min-w-0 truncate">{t('record')}</span>
           <Count value={stats.gamesPlayed} />
         </>
       }
@@ -58,7 +58,9 @@ export const VsYou: FC<{ player: PlayerModel }> = ({ player }) => {
     <Block
       title={
         <>
-          {t('vsYou', { player: player.nickname })}
+          <span className="min-w-0 truncate">
+            {t('vsYou', { player: player.nickname })}
+          </span>
           <Count value={record.wins + record.draws + record.losses} />
         </>
       }

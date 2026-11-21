@@ -11,7 +11,11 @@ const RatingDelta: FC<{ value: number; className?: string }> = ({
   return (
     <span
       title={t('ratingChange')}
-      className={cn('relative whitespace-nowrap tabular-nums', className)}
+      className={cn(
+        'whitespace-nowrap tabular-nums',
+        value > 0 ? 'text-foreground' : 'text-muted-foreground',
+        className,
+      )}
     >
       {value !== 0 && (
         <span

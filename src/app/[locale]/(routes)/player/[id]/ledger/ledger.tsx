@@ -16,6 +16,7 @@ import type { PlayerPageDesignProps } from '@/app/[locale]/(routes)/player/[id]/
 import PlayingNow from '@/app/[locale]/(routes)/player/[id]/playing-now';
 import ProvisionalMark from '@/app/[locale]/(routes)/player/[id]/provisional-mark';
 import RatingDelta from '@/app/[locale]/(routes)/player/[id]/rating-delta';
+import { getTournamentState } from '@/app/[locale]/(routes)/player/[id]/tournament-state';
 import { usePlayerRating } from '@/app/[locale]/(routes)/player/[id]/use-player-rating';
 import { usePlayerResultRows } from '@/app/[locale]/(routes)/player/[id]/use-player-results-rows';
 import { turboPascal } from '@/app/fonts';
@@ -25,6 +26,7 @@ import SidebarLayout from '@/components/sidebar-layout';
 import type { RatingPoint } from '@/lib/rating-chart';
 import { cn } from '@/lib/utils';
 import type { PlayerModel } from '@/server/zod/players';
+import type { TournamentModel } from '@/server/zod/tournaments';
 import { Home } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -41,17 +43,21 @@ const Ledger: FC<PlayerPageDesignProps> = ({ player, club, edit, actions }) => {
   const [highlight, setHighlight] = useState<Highlight>(null);
   const chartRef = useRef<HTMLDivElement>(null);
   const isNew = !isPending && !rows.length && points.length < 2;
+  const liveTournament = rows.find(
+    ({ tournament }) => getTournamentState(tournament) === 'live',
+  )?.tournament;
 
   return (
     <SidebarLayout
       sidebar={
-        <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-6">
           <Identity
             player={player}
             club={club}
             edit={edit}
             actions={actions}
             latest={latest}
+            liveTournament={liveTournament}
           />
           <Games playerId={player.id} />
           <VsYou player={player} />
@@ -61,9 +67,15 @@ const Ledger: FC<PlayerPageDesignProps> = ({ player, club, edit, actions }) => {
       {isNew ? (
         <NothingYet />
       ) : (
-        <div className="flex flex-col gap-8 max-lg:pt-4 lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)] lg:gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="flex flex-col gap-8 max-lg:pt-4 lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:gap-8">
           {/* the endless list goes last on a phone, under its chart pinned to the top. the two are one series, so they sit closer than sections do */}
-          <div className="flex min-w-0 flex-col gap-4 max-lg:order-last lg:min-h-0 lg:[--list-sticky-top:-1px]">
+          <div
+            className={cn(
+              'flex min-w-0 flex-col gap-4 max-lg:order-last lg:min-h-0 lg:[--list-sticky-top:-1px]',
+              points.length < 2 &&
+                '[--list-sticky-top:calc(var(--spacing-mk-navbar-total-height)-1px)]',
+            )}
+          >
             <RatingHistory
               ref={chartRef}
               points={points}
@@ -78,7 +90,8 @@ const Ledger: FC<PlayerPageDesignProps> = ({ player, club, edit, actions }) => {
               chartRef={chartRef}
             />
           </div>
-          <div className="lg:small-scrollbar flex min-w-0 flex-col gap-8 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
+          {/* -mx-1.5/px-1.5 gives scaled medals and focus rings 6px inside the scroll clip without shifting the column */}
+          <div className="lg:small-scrollbar relative flex min-w-0 flex-col gap-8 lg:-mx-1.5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:px-1.5">
             <MostPlayed player={player} />
             <BestVictories player={player} />
             <Medals rows={rows} setHighlight={setHighlight} />
@@ -102,14 +115,13 @@ const NothingYet: FC = () => {
   );
 };
 
-const Identity: FC<PlayerPageDesignProps & { latest?: RatingPoint }> = ({
-  player,
-  club,
-  edit,
-  actions,
-  latest,
-}) => (
-  <div className="flex flex-col gap-5 lg:gap-6">
+const Identity: FC<
+  PlayerPageDesignProps & {
+    latest?: RatingPoint;
+    liveTournament?: TournamentModel;
+  }
+> = ({ player, club, edit, actions, latest, liveTournament }) => (
+  <div className="flex flex-col gap-6">
     <ClubLink club={club} />
     {/* claiming the player is a claim on the name, so it sits under it */}
     <div className="flex flex-col gap-3">
@@ -132,18 +144,18 @@ const Identity: FC<PlayerPageDesignProps & { latest?: RatingPoint }> = ({
         )}
       </div>
       <div className="flex flex-col gap-2 empty:hidden">{actions}</div>
+      <PlayingNow tournament={liveTournament} />
     </div>
     <Standing player={player} latest={latest} />
-    <PlayingNow playerId={player.id} />
   </div>
 );
 
 const ClubLink: FC<Pick<PlayerPageDesignProps, 'club'>> = ({ club }) => (
   <Link
     href={`/clubs/${club.id}`}
-    className="flex items-center gap-3 border-b pt-2 pb-4 text-balance *:transition-opacity hover:*:opacity-70"
+    className="focus-visible:ring-ring/50 flex items-center gap-2 rounded-sm border-b pt-2 pb-4 text-balance outline-none *:transition-opacity hover:*:opacity-70 focus-visible:ring-[3px] active:*:opacity-50 active:*:transition-none"
   >
-    <Home aria-hidden className="text-muted-foreground size-5 shrink-0" />
+    <Home aria-hidden className="text-muted-foreground size-4 shrink-0" />
     <span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
       {club.name}
     </span>
@@ -187,10 +199,12 @@ const Fact: FC<{ label: string; value: ReactNode; note: ReactNode }> = ({
   value,
   note,
 }) => (
-  <div className="flex min-w-0 flex-col gap-1">
+  <div className="flex min-w-0 flex-col gap-1.5">
     <dt className="text-muted-foreground text-xs">{label}</dt>
     <dd className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
-      <span className="text-2xl font-semibold tracking-tight">{value}</span>
+      <span className="text-2xl leading-none font-semibold tracking-tight">
+        {value}
+      </span>
       {note && <span className="text-muted-foreground text-sm">{note}</span>}
     </dd>
   </div>

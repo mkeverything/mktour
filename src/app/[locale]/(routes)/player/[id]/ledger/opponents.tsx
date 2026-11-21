@@ -1,4 +1,5 @@
 import Section from '@/app/[locale]/(routes)/player/[id]/ledger/section';
+import ProvisionalMark from '@/app/[locale]/(routes)/player/[id]/provisional-mark';
 import {
   useMockRivals,
   useMockVictories,
@@ -11,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 import type { ClubPlayerModel, PlayerModel } from '@/server/zod/players';
 import { useTranslations } from 'next-intl';
 import { FC, ReactNode } from 'react';
@@ -35,7 +37,8 @@ export const MostPlayed: FC<{ player: PlayerModel }> = ({ player }) => {
           {
             id: 'games',
             head: t('record'),
-            className: 'text-right tabular-nums',
+            headClassName: 'pr-3 text-right tabular-nums',
+            cellClassName: 'text-right tabular-nums [&_a]:pr-3',
             cell: ({ wins, draws, losses }) => (
               <span className="font-semibold">{wins + draws + losses}</span>
             ),
@@ -43,12 +46,23 @@ export const MostPlayed: FC<{ player: PlayerModel }> = ({ player }) => {
           ...outcomes.map(([outcome, sign, name]) => ({
             id: outcome,
             head: (
-              <abbr title={name} className="no-underline">
-                {sign}
+              <abbr title={name} aria-label={name} className="no-underline">
+                <span aria-hidden>{sign}</span>
               </abbr>
             ),
-            className: 'text-muted-foreground text-right text-xs tabular-nums',
-            cell: (rival: (typeof rivals)[number]) => rival[outcome],
+            headClassName:
+              'text-muted-foreground min-w-7 px-1.5 text-right text-xs tabular-nums',
+            cellClassName:
+              'text-muted-foreground min-w-7 text-right text-xs tabular-nums [&_a]:px-1.5',
+            cell: (rival: (typeof rivals)[number]) => (
+              <span
+                className={cn(
+                  rival[outcome] === 0 && 'text-muted-foreground/50',
+                )}
+              >
+                {rival[outcome]}
+              </span>
+            ),
           })),
         ]}
       />
@@ -70,11 +84,17 @@ export const BestVictories: FC<{ player: PlayerModel }> = ({ player }) => {
           {
             id: 'rating',
             head: t('rating'),
-            className: 'text-right tabular-nums',
+            headClassName: 'text-right tabular-nums',
+            cellClassName: 'text-right tabular-nums',
             cell: ({ opponent }) => (
-              <span className="font-semibold">
+              <span
+                className={cn(
+                  'font-semibold',
+                  !opponent.isRatingEstablished && 'text-muted-foreground',
+                )}
+              >
                 {opponent.rating}
-                {!opponent.isRatingEstablished && '?'}
+                {!opponent.isRatingEstablished && <ProvisionalMark />}
               </span>
             ),
           },
@@ -95,19 +115,20 @@ const OpponentTable = <
   columns: {
     id: string;
     head: ReactNode;
-    className: string;
+    headClassName: string;
+    cellClassName: string;
     cell: (row: T) => ReactNode;
   }[];
 }) => {
   const t = useTranslations('Player');
   return (
     // its outer columns sit on the column's edges, under the section's heading
-    <PlayerTable className="[&_td:first-child_a]:pl-0 [&_td:last-child_a]:pr-0 [&_th:first-child]:pl-0 [&_th:last-child]:pr-0">
+    <PlayerTable className="[&_tbody_tr:last-child_td]:border-b-0 [&_td:first-child_a]:pl-0 [&_td:last-child_a]:pr-0 [&_th:first-child]:pl-0 [&_th:last-child]:pr-0">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead className="w-full">{t('nickname')}</TableHead>
-          {columns.map(({ id, head, className }) => (
-            <TableHead key={id} className={className}>
+          {columns.map(({ id, head, headClassName }) => (
+            <TableHead key={id} className={headClassName}>
               {head}
             </TableHead>
           ))}
@@ -123,11 +144,11 @@ const OpponentTable = <
             >
               <span className="block truncate">{row.opponent.nickname}</span>
             </PlayerCell>
-            {columns.map(({ id, className, cell }) => (
+            {columns.map(({ id, cellClassName, cell }) => (
               <PlayerCell
                 key={id}
                 playerId={row.opponent.id}
-                className={className}
+                className={cellClassName}
               >
                 {cell(row)}
               </PlayerCell>

@@ -10,7 +10,7 @@ export const PlayerTable: FC<ComponentProps<typeof Table>> = ({
 }) => (
   <Table
     className={cn(
-      '[&_tbody_tr:active]:bg-muted border-separate border-spacing-0 [&_td]:border-b [&_th]:h-8 [&_th]:border-b [&_th]:text-xs',
+      '[&_tbody_tr:active]:bg-muted [&_tbody_tr:has(:focus-visible)]:bg-muted/50 border-separate border-spacing-0 [&_tbody_tr:active]:transition-none [&_td]:border-b [&_th]:h-8 [&_th]:border-b [&_th]:text-xs',
       className,
     )}
     {...props}
@@ -26,7 +26,7 @@ export const PlayerCell: FC<
     <Link
       href={`/player/${playerId}`}
       tabIndex={isName ? undefined : -1}
-      className="block p-2"
+      className="block p-2 outline-none"
     >
       {children}
     </Link>

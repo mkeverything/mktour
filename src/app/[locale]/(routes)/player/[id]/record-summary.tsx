@@ -26,9 +26,15 @@ const RecordSummary: FC<{ wins: number; draws: number; losses: number }> = (
             aria-hidden
             className={cn('h-1.5 rounded-full', count ? colour : 'bg-muted')}
           />
-          <abbr title={name} className="pr-2 text-sm font-medium no-underline">
-            {sign}
-            {count}
+          <abbr
+            title={name}
+            aria-label={`${count} ${name}`}
+            className="pr-2 text-sm font-medium no-underline"
+          >
+            <span aria-hidden>
+              {sign}
+              {count}
+            </span>
           </abbr>
         </div>
       ))}
