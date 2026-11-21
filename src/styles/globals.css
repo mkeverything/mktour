@@ -128,10 +128,11 @@ button {
   }
 }
 
-/* pages that fit the viewport on desktop must not rubber-band as a whole */
+/* pages that fit the viewport on desktop stay locked to it; only their inner panes scroll */
 @media screen and (min-width: 1024px) {
   html:has([data-fixed-viewport]),
   html:has([data-fixed-viewport]) body {
+    overflow: hidden;
     overscroll-behavior: none;
   }
 }

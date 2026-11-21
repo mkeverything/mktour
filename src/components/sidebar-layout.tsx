@@ -2,7 +2,8 @@ import { FC, PropsWithChildren, ReactNode } from 'react';
 
 /**
  * a page that fits the viewport on desktop: a sidebar ruled off from the content,
- * each scrolling on its own. on a phone the page scrolls as one
+ * each scrolling on its own. on a phone the page scrolls as one.
+ * panes are `relative` so absolutely positioned descendants (such as `sr-only`) clip inside them
  */
 const SidebarLayout: FC<PropsWithChildren<{ sidebar: ReactNode }>> = ({
   sidebar,
@@ -10,9 +11,9 @@ const SidebarLayout: FC<PropsWithChildren<{ sidebar: ReactNode }>> = ({
 }) => (
   <div
     data-fixed-viewport
-    className="lg:h-mk-content-height p-mk-2 flex w-full flex-col gap-4 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[17rem_minmax(0,1fr)]"
+    className="lg:h-mk-content-height p-mk-2 relative flex w-full flex-col gap-4 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[17rem_minmax(0,1fr)]"
   >
-    <header className="lg:small-scrollbar shrink-0 lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:pr-4">
+    <header className="lg:small-scrollbar relative shrink-0 lg:-ml-1.5 lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:pr-4 lg:pl-1.5">
       {sidebar}
     </header>
     {children}

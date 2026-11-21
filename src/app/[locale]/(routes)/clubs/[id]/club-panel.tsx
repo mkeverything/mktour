@@ -8,12 +8,15 @@ import { Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { ComponentProps, FC, PropsWithChildren, useRef, useState } from 'react';
 
-export const Count: FC<{ value?: number }> = ({ value }) => (
-  <span className="text-muted-foreground flex items-baseline gap-1.5 font-normal tabular-nums">
-    <span aria-hidden>·</span>
-    {value}
-  </span>
-);
+export const Count: FC<{ value?: number }> = ({ value }) => {
+  if (value == null) return null;
+  return (
+    <span className="text-muted-foreground flex shrink-0 items-baseline gap-1.5 font-normal tabular-nums">
+      <span aria-hidden>·</span>
+      {value}
+    </span>
+  );
+};
 
 // on desktop the search rests as a square icon and grows out of it on focus; on mobile it is always open
 export const PanelHeader: FC<{
@@ -61,7 +64,8 @@ export const PanelHeader: FC<{
   );
 };
 
-// the scroller is the column itself on desktop and the page on mobile, so pagination looks ahead within it
+// the scroller is the column itself on desktop and the page on mobile, so pagination looks ahead within it;
+// `relative` traps `position: absolute` descendants (such as `sr-only`) inside the scroller instead of `body`
 export const PanelScroller: FC<
   PropsWithChildren<Omit<ComponentProps<typeof Paginator>, 'root'>>
 > = ({ children, ...paginator }) => {
@@ -71,7 +75,7 @@ export const PanelScroller: FC<
   return (
     <div
       ref={scrollerRef}
-      className="small-scrollbar flex flex-col lg:min-h-0 lg:flex-1 lg:[scrollbar-gutter:stable] lg:overflow-y-auto lg:overscroll-contain"
+      className="small-scrollbar relative flex flex-col lg:min-h-0 lg:flex-1 lg:[scrollbar-gutter:stable] lg:overflow-y-auto lg:overscroll-contain"
     >
       {children}
       <Paginator
