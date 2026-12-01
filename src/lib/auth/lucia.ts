@@ -98,7 +98,6 @@ export const validateRequest = cache(
                   'SESSION_VALIDATION_TIMEOUT'
                     ? 'timeout'
                     : 'database_error',
-                attempts: SESSION_VALIDATION_ATTEMPTS,
                 $process_person_profile: false,
               },
             });
