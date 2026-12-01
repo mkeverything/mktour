@@ -302,6 +302,7 @@
     "REQUEST_TIMEOUT": "the server did not answer in time. check your connection and try again",
     "ROUND_ALREADY_HAS_RESULTS": "this round already has results",
     "ROUND_PROJECTION_MISMATCH": "the generated round is out of date. try reloading the page",
+    "SESSION_VALIDATION_FAILED": "could not check your sign-in. please try again",
     "SESSION_VALIDATION_TIMEOUT": "session validation timed out",
     "SHORT_CLUB_NAME": "too short for a chess club name",
     "TEAM_PLAYERS_SHOULD_BE_DIFFERENT": "team must consist of two different players",
