@@ -66,42 +66,10 @@ export async function replaceRoundGames({
   await db.transaction(async (tx) => run(tx));
 }
 
-const hasSameRoundProjection = (
-  submittedGames: SaveRoundInputModel['newGames'],
-  generatedGames: GameModel[],
-) => {
-  if (submittedGames.length !== generatedGames.length) return false;
-
-  const submittedByNumber = submittedGames.toSorted(
-    (a, b) => a.gameNumber - b.gameNumber,
-  );
-  const generatedByNumber = generatedGames.toSorted(
-    (a, b) => a.gameNumber - b.gameNumber,
-  );
-
-  return submittedByNumber.every((submitted, index) => {
-    const generated = generatedByNumber[index];
-    return (
-      generated !== undefined &&
-      submitted.gameNumber === generated.gameNumber &&
-      submitted.roundNumber === generated.roundNumber &&
-      submitted.roundName === generated.roundName &&
-      submitted.whiteUnitId === generated.whiteUnitId &&
-      submitted.blackUnitId === generated.blackUnitId &&
-      submitted.whitePlayerId === generated.whitePlayerId &&
-      submitted.blackPlayerId === generated.blackPlayerId &&
-      submitted.result === generated.result &&
-      submitted.finishedAt === generated.finishedAt &&
-      submitted.tournamentId === generated.tournamentId
-    );
-  });
-};
-
 export async function saveRound({
   tournamentId,
   roundNumber,
-  newGames,
-}: SaveRoundInputModel): Promise<GameModel[]> {
+}: Omit<SaveRoundInputModel, 'newGames'>): Promise<GameModel[]> {
   return await db.transaction(async (tx) => {
     const tournament = await lockTournament(tx, tournamentId);
     if (!tournament) throw new AppError('TOURNAMENT_NOT_FOUND');
@@ -148,9 +116,6 @@ export async function saveRound({
     });
     if (generatedGames.length === 0) {
       throw new AppError('NOT_ENOUGH_TOURNAMENT_UNITS');
-    }
-    if (!hasSameRoundProjection(newGames, generatedGames)) {
-      throw new AppError('ROUND_PROJECTION_MISMATCH');
     }
 
     const advancement = await tx

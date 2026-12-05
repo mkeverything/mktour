@@ -392,3 +392,43 @@ describe('updatePlayerScores', () => {
     }
   });
 });
+
+describe('initial ordering', () => {
+  test('pairs equally rated units the same way in every default locale', () => {
+    const players = numberedPlayers(6);
+    ['Alex', 'Boris', 'Carl', 'David', 'Eve', 'Иван'].forEach(
+      (nickname, index) => {
+        const player = players[index]!;
+        player.unitNickname = nickname;
+        player.players[0]!.rating = 1500;
+      },
+    );
+    const tournament = generateRandomDatabaseTournament();
+    const generateRound = () =>
+      generateWeightedSwissRound({
+        players,
+        games: NO_RECORDED_GAMES,
+        roundNumber: INITIAL_ONGOING_ROUND,
+        tournamentId: tournament.id,
+      }).map(({ gameNumber, whiteUnitId, blackUnitId }) => ({
+        gameNumber,
+        whiteUnitId,
+        blackUnitId,
+      }));
+
+    const serverRound = generateRound();
+    const localeCompare = String.prototype.localeCompare;
+    String.prototype.localeCompare = function (
+      that: string,
+      locales?: Intl.LocalesArgument,
+      options?: Intl.CollatorOptions,
+    ) {
+      return localeCompare.call(this, that, locales ?? 'ru', options);
+    };
+    try {
+      expect(generateRound()).toEqual(serverRound);
+    } finally {
+      String.prototype.localeCompare = localeCompare;
+    }
+  });
+});
