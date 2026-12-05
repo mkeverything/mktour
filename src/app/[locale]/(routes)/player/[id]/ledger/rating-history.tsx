@@ -3,6 +3,7 @@ import type {
   SetHighlight,
 } from '@/app/[locale]/(routes)/player/[id]/ledger/highlight';
 import Section from '@/app/[locale]/(routes)/player/[id]/ledger/section';
+import SegmentedToggle from '@/app/[locale]/(routes)/player/[id]/ledger/segmented-toggle';
 import ProvisionalMark from '@/app/[locale]/(routes)/player/[id]/provisional-mark';
 import RatingDelta from '@/app/[locale]/(routes)/player/[id]/rating-delta';
 import { useRatingPointLabel } from '@/app/[locale]/(routes)/player/[id]/use-rating-point-label';
@@ -10,16 +11,10 @@ import { useMediaQuery } from '@/components/providers/media-query-provider';
 import RatingChart from '@/components/rating-chart';
 import type { RatingPoint } from '@/lib/rating-chart';
 import { cn } from '@/lib/utils';
-import * as m from 'framer-motion/m';
 import { useTranslations } from 'next-intl';
 import { FC, RefObject, useEffect, useState } from 'react';
 
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
-const RANGE_SPRING = {
-  type: 'spring' as const,
-  bounce: 0,
-  visualDuration: 0.25,
-};
 
 /** the chart over the tournaments it charts, with a readout of the point in focus. on a phone it pins over them */
 const RatingHistory: FC<{
@@ -99,34 +94,15 @@ const RatingHistory: FC<{
           </span>
         )}
         {isLongHistory && (
-          <div
-            role="group"
-            className="bg-muted relative grid shrink-0 grid-cols-2 rounded-lg p-0.5"
-          >
-            <m.span
-              aria-hidden
-              initial={false}
-              animate={{ x: range === 'year' ? '0%' : '100%' }}
-              transition={RANGE_SPRING}
-              className="bg-background pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-md shadow-xs"
-            />
-            {(['year', 'all'] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={range === option}
-                onClick={() => setRange(option)}
-                className={cn(
-                  'focus-visible:ring-ring/50 relative z-10 rounded-md px-2.5 py-1 transition-[color,transform] duration-150 outline-none after:absolute after:inset-x-0 after:-inset-y-2 focus-visible:ring-[3px] focus-visible:ring-inset active:scale-[0.97] active:transition-none motion-reduce:transition-none',
-                  range === option
-                    ? 'text-foreground font-medium'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {t(option === 'year' ? 'Page.rangeYear' : 'Page.rangeAll')}
-              </button>
-            ))}
-          </div>
+          <SegmentedToggle
+            options={[
+              { value: 'year', label: t('Page.rangeYear') },
+              { value: 'all', label: t('Page.rangeAll') },
+            ]}
+            value={range}
+            onChange={setRange}
+            className="shrink-0"
+          />
         )}
       </div>
       <RatingChart
@@ -145,7 +121,7 @@ const RatingHistory: FC<{
           )
         }
         label={t('Rating.history')}
-        className="h-32 lg:h-[clamp(14rem,34svh,24rem)]"
+        className="h-32 lg:h-[clamp(11.5rem,27svh,19rem)]"
       />
     </div>
   );
