@@ -62,8 +62,17 @@ const TournamentResults: FC<{
     const follow = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const pinnedBottom =
+        const chartBottom =
           chartRef.current?.getBoundingClientRect().bottom ?? 0;
+        const monthHeading = [
+          ...panel.querySelectorAll<HTMLElement>('h3'),
+        ].findLast(
+          (heading) => heading.getBoundingClientRect().top <= chartBottom + 1,
+        );
+        const pinnedBottom = Math.max(
+          chartBottom,
+          monthHeading?.getBoundingClientRect().bottom ?? 0,
+        );
         const { tournament: tournamentId, point } =
           (panel.getBoundingClientRect().top < pinnedBottom
             ? [
@@ -139,20 +148,48 @@ const TournamentResults: FC<{
   );
 };
 
-/** the club page's tournament row, ending in how it went for the player. it highlights its tournament, and one that published no rating point leaves the chart at rest */
+/** the club page's tournament row, led by how it went for the player. it highlights its tournament, and one that published no rating point leaves the chart at rest */
 const ResultRow: FC<{
   row: PlayerResultRow;
   point?: RatingPoint;
   isHighlighted: boolean;
   setHighlight: SetHighlight;
 }> = ({ row, point, isHighlighted, setHighlight }) => {
-  const { tournament, pointIndex } = row;
+  const t = useTranslations('Player.Page');
+  const { tournament, pointIndex, unit, unitsCount } = row;
   const state = getTournamentState(tournament);
+  const place = state === 'finished' ? unit.place : null;
 
   return (
     <TournamentRow
       tournament={tournament}
-      isRatedImplied={point?.delta != null}
+      result={{
+        place: place !== null && (
+          <span
+            className={cn(
+              'whitespace-nowrap tabular-nums',
+              place <= 3
+                ? 'text-foreground font-medium'
+                : 'text-muted-foreground',
+            )}
+          >
+            {place <= 3 && (
+              <Medal
+                place={place}
+                aria-hidden
+                className="mr-1.5 inline-block size-2.5"
+              />
+            )}
+            {t('place', { place, count: unitsCount })}
+          </span>
+        ),
+        score: state !== 'upcoming' && (
+          <>
+            <ResultScore {...unit} />
+            {point?.delta != null && <RatingDelta value={point.delta} />}
+          </>
+        ),
+      }}
       data-tournament={tournament.id}
       data-point={pointIndex ?? undefined}
       {...highlightOn(row, 'list', setHighlight)}
@@ -160,49 +197,7 @@ const ResultRow: FC<{
         'scroll-mt-8',
         isHighlighted && 'bg-muted/50 transition-none',
       )}
-    >
-      {state !== 'upcoming' && (
-        <ResultStats
-          row={row}
-          point={point}
-          isFinished={state === 'finished'}
-        />
-      )}
-    </TournamentRow>
-  );
-};
-
-/** where the player finished, how they scored, and what it did to their rating. the rating itself is the chart's to show */
-const ResultStats: FC<{
-  row: PlayerResultRow;
-  point?: RatingPoint;
-  isFinished: boolean;
-}> = ({ row: { unit, unitsCount }, point, isFinished }) => {
-  const t = useTranslations('Player.Page');
-  const place = isFinished ? unit.place : null;
-
-  return (
-    <>
-      {place !== null && (
-        <span
-          className={cn(
-            'whitespace-nowrap',
-            place <= 3 && 'text-foreground font-medium',
-          )}
-        >
-          {place <= 3 && (
-            <Medal
-              place={place}
-              aria-hidden
-              className="mr-1.5 inline-block size-2.5"
-            />
-          )}
-          {t('place', { place, count: unitsCount })}
-        </span>
-      )}
-      <ResultScore {...unit} />
-      {point?.delta != null && <RatingDelta value={point.delta} />}
-    </>
+    />
   );
 };
 

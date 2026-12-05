@@ -49,23 +49,40 @@ const MonthHeading: FC<{ month: string }> = ({ month }) => {
   );
 };
 
-/** a tournament in a month's card: what it is and when, then what kind it is, with whatever its context adds at the end of that line */
+/** a tournament in a month's card: what it is and when, then what kind it is. a result leads with the place and ends with the score */
 export const TournamentRow: FC<
   {
     tournament: TournamentModel;
-    /** the context shows what the tournament did to a rating, so the row need not say it was rated */
-    isRatedImplied?: boolean;
-  } & Omit<ComponentProps<typeof Link>, 'href'>
-> = ({ tournament, isRatedImplied, className, children, ...props }) => {
+    result?: { place: ReactNode; score: ReactNode };
+  } & Omit<ComponentProps<typeof Link>, 'href' | 'children'>
+> = ({ tournament, result, className, ...props }) => {
   const t = useTranslations('MakeTournament');
   const format = useFormatter();
   const fallbackTitle = useTournamentFallbackTitle(tournament);
   const isLive = Boolean(tournament.startedAt && !tournament.closedAt);
-  const details = [
-    tournament.isRated ? !isRatedImplied && t('rated') : t('unrated'),
-    t(tournament.format),
-    t(`Types.${tournament.type}`),
-  ].filter(Boolean);
+  const date = format.dateTime(toDate(tournament.date), {
+    day: 'numeric',
+    month: 'long',
+  });
+  const corner = isLive ? (
+    <LiveRound tournament={tournament} />
+  ) : result ? (
+    result.place
+  ) : (
+    <span className="text-muted-foreground lowercase tabular-nums">{date}</span>
+  );
+  const details = result
+    ? [
+        date,
+        !tournament.isRated && t('unrated'),
+        t(tournament.format),
+        tournament.type !== 'solo' && t(`Types.${tournament.type}`),
+      ]
+    : [
+        tournament.isRated ? t('rated') : t('unrated'),
+        t(tournament.format),
+        t(`Types.${tournament.type}`),
+      ];
 
   return (
     <Link
@@ -76,26 +93,22 @@ export const TournamentRow: FC<
       )}
       {...props}
     >
-      <span className="line-clamp-2 text-sm font-medium break-words">
+      <span
+        className={cn(
+          'line-clamp-2 text-sm font-medium break-words',
+          !corner && 'col-span-full',
+        )}
+      >
         {tournament.title || fallbackTitle}
       </span>
-      <span className="text-xs">
-        {isLive ? (
-          <LiveRound tournament={tournament} />
-        ) : (
-          <span className="text-muted-foreground lowercase tabular-nums">
-            {format.dateTime(toDate(tournament.date), {
-              day: 'numeric',
-              month: 'long',
-            })}
-          </span>
-        )}
-      </span>
+      {corner && <span className="text-xs">{corner}</span>}
       <span className="text-muted-foreground col-span-full flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-xs">
-        <span>{details.join(' · ')}</span>
-        {children && (
+        <span className={result ? 'lowercase tabular-nums' : undefined}>
+          {details.filter(Boolean).join(' · ')}
+        </span>
+        {result?.score && (
           <span className="ml-auto flex items-baseline gap-3 tabular-nums">
-            {children}
+            {result.score}
           </span>
         )}
       </span>
