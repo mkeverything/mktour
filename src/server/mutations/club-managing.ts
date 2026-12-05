@@ -42,16 +42,7 @@ import {
   playerFormSchema,
 } from '@/server/zod/players';
 import { UserModel } from '@/server/zod/users';
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  inArray,
-  isNull,
-  ne,
-  notInArray,
-} from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, notInArray } from 'drizzle-orm';
 import { User } from 'lucia';
 import { revalidatePath, revalidateTag } from 'next/cache';
 
@@ -308,13 +299,6 @@ export const editPlayer = async ({
               .select({ id: players_to_units.unitId })
               .from(players_to_units)
               .where(eq(players_to_units.playerId, playerId)),
-          ),
-          inArray(
-            tournament_units.tournamentId,
-            db
-              .select({ id: tournaments.id })
-              .from(tournaments)
-              .where(isNull(tournaments.startedAt)),
           ),
         ),
       );
