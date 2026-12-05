@@ -67,7 +67,7 @@ export async function getRawTournamentUnits(
 
     const unit = units.get(row.id) ?? {
       ...unitBase,
-      unitNickname: unitNickname ?? playerNickname,
+      unitNickname: unitBase.size === 1 ? playerNickname : unitNickname,
       players: [],
     };
 
