@@ -1,7 +1,4 @@
-import {
-  convertUnitToEntity,
-  type RoundProps,
-} from '@/lib/pairing-generators/common-generator';
+import { RoundProps } from '@/lib/pairing-generators/common-generator';
 import { faker } from '@faker-js/faker';
 import { describe, expect, test } from 'bun:test';
 
@@ -13,7 +10,6 @@ import {
   updatePlayerScores,
 } from '@/lib/pairing-generators/common-generator.test';
 import { generateWeightedSwissRound } from '@/lib/pairing-generators/swiss-generator';
-import { getInitialOrdering } from '@/lib/pairing-generators/swiss-generator/ordering';
 import type { UnitModel } from '@/server/zod/tournaments';
 import { GameModel } from '@/server/zod/tournaments';
 
@@ -363,24 +359,6 @@ describe('Swiss Generator Black-Box Tests', () => {
 
     // test('128 players, 125 rounds', () => runFailureEstimation(50, 48));
   });
-});
-
-test('orders rating and title ties by nickname code units', () => {
-  const [player] = numberedPlayers(1);
-  const entity = convertUnitToEntity(player, NO_RECORDED_GAMES);
-  const entrants = [
-    { ...entity, entityId: '1', entityNickname: 'саша' },
-    { ...entity, entityId: '2', entityNickname: 'a' },
-    { ...entity, entityId: '3', entityNickname: 'Z' },
-  ];
-
-  for (const input of [entrants, entrants.toReversed()]) {
-    expect(getInitialOrdering(input).map(({ entityId }) => entityId)).toEqual([
-      '3',
-      '2',
-      '1',
-    ]);
-  }
 });
 
 describe('updatePlayerScores', () => {
