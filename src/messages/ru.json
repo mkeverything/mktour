@@ -225,8 +225,7 @@
       "peak": "пик {rating}"
     },
     "Page": {
-      "clubRank": "место в клубе",
-      "outOf": "из {count}",
+      "clubRank": "{rank} место из {count} в клубе",
       "starting": "стартовый рейтинг",
       "provisional": "рейтинг ещё не устоялся",
       "playingNow": "играет сейчас",
@@ -244,11 +243,12 @@
       "noTournamentsHint": "результаты и история рейтинга появятся здесь после первого",
       "mostPlayed": "частые соперники",
       "bestVictories": "лучшие победы",
-      "byColour": "по цвету",
       "white": "белыми",
       "black": "чёрными",
+      "allColours": "все",
       "bestPerformance": "лучший перформанс",
       "medals": "медали",
+      "stats": "статистика",
       "mock": "тестовые данные",
       "place": "{place} место из {count}"
     }

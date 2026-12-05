@@ -1,43 +1,88 @@
 import { cn } from '@/lib/utils';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { FC } from 'react';
 
-/** a win-draw-loss record as one bar, each share over its count, written the way crosstables write them */
-const RecordSummary: FC<{ wins: number; draws: number; losses: number }> = (
-  record,
-) => {
-  const t = useTranslations('Player.Page');
-  const parts = [
-    ['+', record.wins, t('won'), 'bg-foreground'],
-    ['=', record.draws, t('drawn'), 'bg-muted-foreground'],
-    ['−', record.losses, t('lost'), 'bg-muted'],
-  ] as const;
+const OUTCOME_COLOURS = [
+  'bg-stone-300 dark:bg-stone-100',
+  'bg-stone-500',
+  'bg-stone-900 dark:bg-stone-800',
+];
+
+type Outcomes = { wins: number; draws: number; losses: number };
+
+/** a win-draw-loss record as one bar in the colours of the pieces */
+export const RecordBar: FC<
+  Outcomes & { className?: string; isCompact?: boolean }
+> = ({ wins, draws, losses, className, isCompact }) => {
+  const counts = [wins, draws, losses];
+  const total = wins + draws + losses;
 
   return (
-    <div className="flex gap-0.5 tabular-nums">
-      {parts.map(([sign, count, name, colour]) => (
-        // a share never gets narrower than its count, so a rare outcome stays readable
-        <div
-          key={sign}
-          className="flex min-w-fit basis-0 flex-col gap-2"
-          style={{ flexGrow: count }}
-        >
-          <span
-            aria-hidden
-            className={cn('h-1.5 rounded-full', count ? colour : 'bg-muted')}
-          />
-          <abbr
-            title={name}
-            aria-label={`${count} ${name}`}
-            className="pr-2 text-sm font-medium no-underline"
+    <div aria-hidden className={cn('flex h-2 gap-0.5', className)}>
+      {total ? (
+        counts.map(
+          (count, index) =>
+            count > 0 && (
+              // a share never gets narrower than a dot, so a rare outcome stays visible
+              <span
+                key={OUTCOME_COLOURS[index]}
+                className={cn(
+                  'basis-0 rounded-full transition-[flex-grow] duration-300 ease-out motion-reduce:transition-none',
+                  isCompact ? 'min-w-1' : 'min-w-2',
+                  OUTCOME_COLOURS[index],
+                )}
+                style={{ flexGrow: count / total }}
+              />
+            ),
+        )
+      ) : (
+        <span className="bg-muted flex-1 rounded-full" />
+      )}
+    </div>
+  );
+};
+
+/** the record's bar with each outcome's count and share under it */
+const RecordSummary: FC<Outcomes> = (record) => {
+  const t = useTranslations('Player.Page');
+  const format = useFormatter();
+  const total = record.wins + record.draws + record.losses;
+  const parts: [string, number, string][] = [
+    [t('won'), record.wins, OUTCOME_COLOURS[0]],
+    [t('drawn'), record.draws, OUTCOME_COLOURS[1]],
+    [t('lost'), record.losses, OUTCOME_COLOURS[2]],
+  ];
+
+  return (
+    <div className="flex flex-col gap-2.5 tabular-nums">
+      <RecordBar {...record} />
+      <dl className="grid grid-cols-3 gap-2">
+        {parts.map(([name, count, colour]) => (
+          <div
+            key={name}
+            className={cn(
+              'flex min-w-0 flex-col-reverse gap-0.5',
+              !count && 'opacity-40',
+            )}
           >
-            <span aria-hidden>
-              {sign}
-              {count}
-            </span>
-          </abbr>
-        </div>
-      ))}
+            <dt className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
+              <span
+                aria-hidden
+                className={cn('size-2 shrink-0 rounded-full', colour)}
+              />
+              <span className="truncate">{name}</span>
+            </dt>
+            <dd className="flex flex-wrap items-baseline gap-x-1">
+              <span className="text-sm font-medium">{count}</span>
+              {total > 0 && (
+                <span className="text-muted-foreground text-xs">
+                  {format.number(count / total, { style: 'percent' })}
+                </span>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 };

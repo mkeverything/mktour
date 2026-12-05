@@ -1,16 +1,14 @@
 import { Count } from '@/app/[locale]/(routes)/clubs/[id]/club-panel';
-import Section, {
-  SidebarBlock,
-} from '@/app/[locale]/(routes)/player/[id]/ledger/section';
+import { SidebarBlock } from '@/app/[locale]/(routes)/player/[id]/ledger/section';
+import SegmentedToggle from '@/app/[locale]/(routes)/player/[id]/ledger/segmented-toggle';
 import RecordSummary from '@/app/[locale]/(routes)/player/[id]/record-summary';
 import {
   usePlayerAuthStats,
   usePlayerStats,
 } from '@/components/hooks/query-hooks/use-player-stats';
-import { cn } from '@/lib/utils';
 import type { PlayerModel } from '@/server/zod/players';
 import { useTranslations } from 'next-intl';
-import { FC } from 'react';
+import { FC, useState } from 'react';
 
 const hash = (text: string) =>
   [...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 9973, 7);
@@ -42,59 +40,52 @@ function splitByColour(
   };
 }
 
-export const ByColour: FC<{ playerId: string }> = ({ playerId }) => {
+type Side = 'all' | 'white' | 'black';
+
+const SIDES: Side[] = ['all', 'white', 'black'];
+
+/** the career record as one bar, narrowed to either colour by a toggle over it */
+export const CareerRecord: FC<{ playerId: string }> = ({ playerId }) => {
   const t = useTranslations('Player.Page');
   const { data: stats } = usePlayerStats(playerId);
+  const [side, setSide] = useState<Side>('all');
   if (!stats?.gamesPlayed) return null;
 
-  const { white, black } = splitByColour(
-    playerId,
-    stats.gamesWon,
-    stats.gamesDrawn,
-    stats.gamesLost,
-  );
-  const sides = [
-    {
-      key: 'white',
-      label: t('white'),
-      record: white,
-      swatch: 'bg-white border border-foreground/30 dark:border-transparent',
+  const records = {
+    all: {
+      wins: stats.gamesWon,
+      draws: stats.gamesDrawn,
+      losses: stats.gamesLost,
     },
-    {
-      key: 'black',
-      label: t('black'),
-      record: black,
-      swatch:
-        'bg-neutral-900 border border-transparent dark:border-foreground/30',
-    },
-  ];
+    ...splitByColour(
+      playerId,
+      stats.gamesWon,
+      stats.gamesDrawn,
+      stats.gamesLost,
+    ),
+  };
+  const record = records[side];
 
   return (
-    <Section
-      isMock
+    <SidebarBlock
       title={
         <>
-          {t('byColour')}
-          <Count value={stats.gamesPlayed} />
+          {t('record')}
+          <Count value={record.wins + record.draws + record.losses} />
         </>
       }
     >
-      <div className="flex flex-col gap-3.5">
-        {sides.map(({ key, label, record, swatch }) => (
-          <div key={key} className="flex flex-col gap-1.5">
-            <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
-              <span
-                aria-hidden
-                className={cn('size-2 shrink-0 rounded-full', swatch)}
-              />
-              <span>{label}</span>
-              <Count value={record.wins + record.draws + record.losses} />
-            </div>
-            <RecordSummary {...record} />
-          </div>
-        ))}
-      </div>
-    </Section>
+      <SegmentedToggle
+        options={SIDES.map((option) => ({
+          value: option,
+          label: t(option === 'all' ? 'allColours' : option),
+        }))}
+        value={side}
+        onChange={setSide}
+        className="w-full"
+      />
+      <RecordSummary {...record} />
+    </SidebarBlock>
   );
 };
 
@@ -111,12 +102,9 @@ export const VsYou: FC<{ player: PlayerModel }> = ({ player }) => {
   return (
     <SidebarBlock
       title={
-        <>
-          <span className="min-w-0 truncate">
-            {t('vsYou', { player: player.nickname })}
-          </span>
-          <Count value={record.wins + record.draws + record.losses} />
-        </>
+        <span className="min-w-0 truncate">
+          {t('vsYou', { player: player.nickname })}
+        </span>
       }
     >
       <RecordSummary {...record} />

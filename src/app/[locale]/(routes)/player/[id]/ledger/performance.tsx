@@ -1,3 +1,7 @@
+import {
+  highlightOn,
+  type SetHighlight,
+} from '@/app/[locale]/(routes)/player/[id]/ledger/highlight';
 import { SidebarBlock } from '@/app/[locale]/(routes)/player/[id]/ledger/section';
 import ResultScore from '@/app/[locale]/(routes)/player/[id]/result-score';
 import { getTournamentState } from '@/app/[locale]/(routes)/player/[id]/tournament-state';
@@ -53,7 +57,8 @@ export const BestPerformance: FC<{
   player: PlayerModel;
   rows: PlayerResultRow[];
   points: RatingPoint[];
-}> = ({ player, rows, points }) => {
+  setHighlight: SetHighlight;
+}> = ({ player, rows, points, setHighlight }) => {
   const t = useTranslations('Player.Page');
   const getTitle = useTournamentTitle();
   const best = getBestPerformance(rows, points, player.rating);
@@ -63,13 +68,14 @@ export const BestPerformance: FC<{
   const { place } = row.unit;
 
   return (
-    <SidebarBlock title={t('bestPerformance')} isMock>
+    <SidebarBlock title={t('bestPerformance')}>
       <Link
         href={`/tournaments/${row.tournament.id}`}
-        className="bg-card hover:bg-muted/50 focus-visible:ring-ring/50 active:bg-muted flex flex-col gap-1.5 rounded-xl border px-3 py-2.5 transition-colors outline-none focus-visible:ring-[3px] active:transition-none"
+        {...highlightOn(row, 'stats', setHighlight)}
+        className="bg-card hover:bg-muted/50 focus-visible:ring-ring/50 active:bg-muted flex flex-col gap-1 rounded-xl border px-3 py-2 transition-colors outline-none focus-visible:ring-[3px] active:transition-none"
       >
         <div className="flex items-baseline justify-between gap-3 tabular-nums">
-          <span className="text-2xl leading-none font-semibold tracking-tight">
+          <span className="text-base leading-none font-semibold tracking-tight">
             {tpr}
           </span>
           <ResultScore
@@ -77,12 +83,12 @@ export const BestPerformance: FC<{
             className="text-muted-foreground text-xs"
           />
         </div>
-        <div className="text-muted-foreground flex items-baseline justify-between gap-3 text-xs">
+        <div className="flex items-baseline justify-between gap-3 text-xs">
           <span className="text-foreground truncate font-medium">
             {getTitle(row.tournament)}
           </span>
           {place !== null && (
-            <span className="whitespace-nowrap tabular-nums">
+            <span className="text-muted-foreground whitespace-nowrap tabular-nums">
               {t('place', { place, count: row.unitsCount })}
             </span>
           )}
