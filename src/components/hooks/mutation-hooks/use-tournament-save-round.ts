@@ -4,6 +4,7 @@ import { getAppErrorMessage } from '@/lib/errors';
 import { gameSchema } from '@/server/zod/tournaments';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import posthog from 'posthog-js';
 import { Dispatch, SetStateAction } from 'react';
 import { toast } from 'sonner';
 
@@ -46,7 +47,21 @@ export default function useSaveRound(
           );
         }
       },
-      onSuccess: (canonicalGames, { roundNumber, tournamentId }) => {
+      onSuccess: (canonicalGames, { roundNumber, tournamentId, newGames }) => {
+        posthog.capture('round_saved', {
+          tournament_id: tournamentId,
+          round_number: roundNumber,
+          projection_matched:
+            canonicalGames.length === newGames.length &&
+            canonicalGames.every((game) =>
+              newGames.some(
+                (newGame) =>
+                  newGame.gameNumber === game.gameNumber &&
+                  newGame.whiteUnitId === game.whiteUnitId &&
+                  newGame.blackUnitId === game.blackUnitId,
+              ),
+            ),
+        });
         queryClient.setQueryData(
           trpc.tournament.roundGames.queryKey({ tournamentId, roundNumber }),
           canonicalGames,
@@ -55,6 +70,11 @@ export default function useSaveRound(
       onSettled: () => settle('saveRound'),
       onError: (error, { tournamentId, roundNumber }) => {
         console.error(error);
+        posthog.capture('round_save_failed', {
+          tournament_id: tournamentId,
+          round_number: roundNumber,
+          error: getAppErrorMessage(error),
+        });
         if (props.isTournamentGoing) {
           props.setRoundInView(roundNumber - 1);
         }
