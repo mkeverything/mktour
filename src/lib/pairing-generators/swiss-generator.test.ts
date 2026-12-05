@@ -1,6 +1,6 @@
 import { RoundProps } from '@/lib/pairing-generators/common-generator';
 import { faker } from '@faker-js/faker';
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 
 import {
   INITIAL_ONGOING_ROUND,
@@ -358,6 +358,44 @@ describe('Swiss Generator Black-Box Tests', () => {
     // test('40 players, 37 rounds', () => runFailureEstimation(40, 37));
 
     // test('128 players, 125 rounds', () => runFailureEstimation(50, 48));
+  });
+});
+
+describe('initial ordering', () => {
+  const pairBoards = (locale: string, players: UnitModel[]) => {
+    const collator = new Intl.Collator(locale);
+    const localeCompare = spyOn(
+      String.prototype,
+      'localeCompare',
+    ).mockImplementation(function (this: string, other: string) {
+      return collator.compare(this, other);
+    });
+    try {
+      return generateWeightedSwissRound({
+        players,
+        games: NO_RECORDED_GAMES,
+        roundNumber: INITIAL_ONGOING_ROUND,
+        tournamentId: generateRandomDatabaseTournament().id,
+      }).map(({ gameNumber, whiteUnitId, blackUnitId }) => ({
+        gameNumber,
+        whiteUnitId,
+        blackUnitId,
+      }));
+    } finally {
+      localeCompare.mockRestore();
+    }
+  };
+
+  test('pairs rating ties the same whatever the collation and input order', () => {
+    const players = numberedPlayers(4).map((player, index) => ({
+      ...player,
+      unitNickname: ['xio', 'саша', 'саша', 'аня'][index],
+      players: player.players.map((member) => ({ ...member, rating: 1500 })),
+    }));
+
+    expect(pairBoards('ru-RU', players.toReversed())).toEqual(
+      pairBoards('en-US', players),
+    );
   });
 });
 

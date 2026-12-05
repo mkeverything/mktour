@@ -286,23 +286,6 @@ export const editPlayer = async ({
   revalidatePath(`/player/${playerId}`);
 
   if (!result) throw new AppError('PLAYER_NOT_EDITED');
-  if (payload.nickname !== undefined) {
-    await db
-      .update(tournament_units)
-      .set({ nickname: payload.nickname })
-      .where(
-        and(
-          eq(tournament_units.size, 1),
-          inArray(
-            tournament_units.id,
-            db
-              .select({ id: players_to_units.unitId })
-              .from(players_to_units)
-              .where(eq(players_to_units.playerId, playerId)),
-          ),
-        ),
-      );
-  }
   return result;
 };
 

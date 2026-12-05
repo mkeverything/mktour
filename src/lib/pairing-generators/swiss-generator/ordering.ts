@@ -18,6 +18,9 @@ export function compareNumeric(
   return firstValue - secondValue;
 }
 
+const compareStrings = (firstValue: string, secondValue: string): number =>
+  firstValue < secondValue ? -1 : firstValue > secondValue ? 1 : 0;
+
 /**
  * Compares two games by round number for sorting (ascending order)
  * @param firstGame - First game
@@ -61,29 +64,14 @@ export function compareByScore(
   return compareNumeric(secondEntity.entityScore, firstEntity.entityScore);
 }
 /**
- * This function gets a list of entities as an input, and then prepares the ordering by FIDE dutch system rules
- *
- * WHY: FIDE requires stable multi-key sorting - primary by rating, then by title, then by name.
- * We use toSorted() to preserve immutability and apply sorts in reverse priority order.
- *
- * @param matchedEntities listlike of chess entities with the nickname, title, and rating set
- * @returns an ordered list of entities
+ * orders entities by rating, then title, nickname and id.
  */
 export function getInitialOrdering(matchedEntities: ChessTournamentEntity[]) {
-  const nameSortedEntities = matchedEntities.toSorted(
+  return matchedEntities.toSorted(
     (firstPlayer, secondPlayer) =>
-      firstPlayer.entityNickname < secondPlayer.entityNickname ? -1 : 1,
+      compareNumeric(firstPlayer.entityRating, secondPlayer.entityRating) ||
+      compareNumeric(firstPlayer.entityTitle, secondPlayer.entityTitle) ||
+      compareStrings(firstPlayer.entityNickname, secondPlayer.entityNickname) ||
+      compareStrings(firstPlayer.entityId, secondPlayer.entityId),
   );
-
-  const titleSortedEntities = nameSortedEntities.toSorted(
-    (firstPlayer, secondPlayer) =>
-      compareNumeric(firstPlayer.entityTitle, secondPlayer.entityTitle),
-  );
-
-  const rankingSortedEntities = titleSortedEntities.toSorted(
-    (firstPlayer, secondPlayer) =>
-      compareNumeric(firstPlayer.entityRating, secondPlayer.entityRating),
-  );
-
-  return rankingSortedEntities;
 }
