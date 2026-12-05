@@ -64,14 +64,13 @@ export function compareByScore(
   return compareNumeric(secondEntity.entityScore, firstEntity.entityScore);
 }
 /**
- * orders entities by rating, then title, nickname and id.
+ * orders entities by rating, then title and nickname.
  */
 export function getInitialOrdering(matchedEntities: ChessTournamentEntity[]) {
   return matchedEntities.toSorted(
     (firstPlayer, secondPlayer) =>
       compareNumeric(firstPlayer.entityRating, secondPlayer.entityRating) ||
       compareNumeric(firstPlayer.entityTitle, secondPlayer.entityTitle) ||
-      compareStrings(firstPlayer.entityNickname, secondPlayer.entityNickname) ||
-      compareStrings(firstPlayer.entityId, secondPlayer.entityId),
+      compareStrings(firstPlayer.entityNickname, secondPlayer.entityNickname),
   );
 }

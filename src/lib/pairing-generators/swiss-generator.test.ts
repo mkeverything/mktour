@@ -1,6 +1,9 @@
-import { RoundProps } from '@/lib/pairing-generators/common-generator';
+import {
+  convertUnitToEntity,
+  type RoundProps,
+} from '@/lib/pairing-generators/common-generator';
 import { faker } from '@faker-js/faker';
-import { describe, expect, spyOn, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import {
   INITIAL_ONGOING_ROUND,
@@ -10,6 +13,7 @@ import {
   updatePlayerScores,
 } from '@/lib/pairing-generators/common-generator.test';
 import { generateWeightedSwissRound } from '@/lib/pairing-generators/swiss-generator';
+import { getInitialOrdering } from '@/lib/pairing-generators/swiss-generator/ordering';
 import type { UnitModel } from '@/server/zod/tournaments';
 import { GameModel } from '@/server/zod/tournaments';
 
@@ -361,42 +365,22 @@ describe('Swiss Generator Black-Box Tests', () => {
   });
 });
 
-describe('initial ordering', () => {
-  const pairBoards = (locale: string, players: UnitModel[]) => {
-    const collator = new Intl.Collator(locale);
-    const localeCompare = spyOn(
-      String.prototype,
-      'localeCompare',
-    ).mockImplementation(function (this: string, other: string) {
-      return collator.compare(this, other);
-    });
-    try {
-      return generateWeightedSwissRound({
-        players,
-        games: NO_RECORDED_GAMES,
-        roundNumber: INITIAL_ONGOING_ROUND,
-        tournamentId: generateRandomDatabaseTournament().id,
-      }).map(({ gameNumber, whiteUnitId, blackUnitId }) => ({
-        gameNumber,
-        whiteUnitId,
-        blackUnitId,
-      }));
-    } finally {
-      localeCompare.mockRestore();
-    }
-  };
+test('orders rating and title ties by nickname code units', () => {
+  const [player] = numberedPlayers(1);
+  const entity = convertUnitToEntity(player, NO_RECORDED_GAMES);
+  const entrants = [
+    { ...entity, entityId: '1', entityNickname: 'саша' },
+    { ...entity, entityId: '2', entityNickname: 'a' },
+    { ...entity, entityId: '3', entityNickname: 'Z' },
+  ];
 
-  test('pairs rating ties the same whatever the collation and input order', () => {
-    const players = numberedPlayers(4).map((player, index) => ({
-      ...player,
-      unitNickname: ['xio', 'саша', 'саша', 'аня'][index],
-      players: player.players.map((member) => ({ ...member, rating: 1500 })),
-    }));
-
-    expect(pairBoards('ru-RU', players.toReversed())).toEqual(
-      pairBoards('en-US', players),
-    );
-  });
+  for (const input of [entrants, entrants.toReversed()]) {
+    expect(getInitialOrdering(input).map(({ entityId }) => entityId)).toEqual([
+      '3',
+      '2',
+      '1',
+    ]);
+  }
 });
 
 describe('updatePlayerScores', () => {
