@@ -23,6 +23,7 @@ import {
   publishUserNotification,
 } from '@/server/events';
 import { refreshPlayerStats } from '@/server/mutations/player-stats';
+import { syncSoloUnitNicknames } from '@/server/mutations/tournament-units';
 import { getEmptyClub } from '@/server/queries/get-empty-club';
 import getStatusInClub from '@/server/queries/get-status-in-club';
 import { playerExistsInClub } from '@/server/queries/player-exists-in-club';
@@ -249,14 +250,6 @@ export const editPlayer = async ({
 
   if (payload.nickname !== undefined) {
     payload.nickname = normalizePlayerNickname(payload.nickname);
-    const conflict = await playerExistsInClub({
-      nickname: payload.nickname,
-      clubId: player.clubId,
-      excludePlayerId: playerId,
-    });
-    if (conflict) {
-      throw new AppError('PLAYER_EXISTS_ERROR');
-    }
   }
 
   const hasAtLeastOneField = Object.values(payload).some(
@@ -271,16 +264,43 @@ export const editPlayer = async ({
     return currentPlayer;
   }
 
-  const result = (
-    await db
-      .update(players)
-      .set(payload)
+  const result = await db.transaction(async (tx) => {
+    const [lockedPlayer] = await tx
+      .select({ id: players.id, clubId: players.clubId })
+      .from(players)
       .where(eq(players.id, playerId))
-      .returning()
-  ).at(0);
-  revalidatePath(`/player/${playerId}`);
+      .for('update');
+    if (!lockedPlayer) throw new AppError('PLAYER_NOT_FOUND');
 
-  if (!result) throw new AppError('PLAYER_NOT_EDITED');
+    if (payload.nickname !== undefined) {
+      const conflict = await playerExistsInClub({
+        nickname: payload.nickname,
+        clubId: lockedPlayer.clubId,
+        excludePlayerId: playerId,
+        database: tx,
+      });
+      if (conflict) {
+        throw new AppError('PLAYER_EXISTS_ERROR');
+      }
+    }
+
+    const updated = (
+      await tx
+        .update(players)
+        .set(payload)
+        .where(eq(players.id, playerId))
+        .returning()
+    ).at(0);
+    if (!updated) throw new AppError('PLAYER_NOT_EDITED');
+
+    if (payload.nickname !== undefined) {
+      await syncSoloUnitNicknames(tx, playerId, payload.nickname);
+    }
+
+    return updated;
+  });
+
+  revalidatePath(`/player/${playerId}`);
   return result;
 };
 

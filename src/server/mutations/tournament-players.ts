@@ -61,14 +61,6 @@ export async function addSoloUnit(
   const now = addedAt ?? new Date();
 
   const unitId = requestedUnitId ?? newid();
-  const unit = createUnit({
-    id: unitId,
-    size: 1,
-    tournamentId,
-    number: null,
-    addedAt: now,
-    nickname: player.nickname,
-  });
 
   const run = async (d: Transaction) => {
     const tournament = await lockTournament(d, tournamentId);
@@ -84,6 +76,14 @@ export async function addSoloUnit(
     });
     if (existingMembership) throw new AppError('PLAYER_ALREADY_IN_UNIT');
 
+    const unit = createUnit({
+      id: unitId,
+      size: 1,
+      tournamentId,
+      number: null,
+      addedAt: now,
+      nickname: lockedPlayer.nickname,
+    });
     await d.insert(tournament_units).values(unit);
     await d.insert(players_to_units).values({
       playerId: player.id,

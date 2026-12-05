@@ -5,7 +5,7 @@ import { lower } from '@/lib/sql-lower';
 import { createUnit } from '@/lib/tournament-dashboard';
 import { baselineUnitSort } from '@/lib/tournament-results';
 import { newid } from '@/lib/utils';
-import { db } from '@/server/db';
+import { db, type Transaction } from '@/server/db';
 import { lockPlayers, lockTournament } from '@/server/db/locks';
 import {
   games,
@@ -405,4 +405,26 @@ export async function withdrawUnit({
     };
   });
   return result;
+}
+
+export async function syncSoloUnitNicknames(
+  tx: Transaction,
+  playerId: string,
+  nickname: string,
+) {
+  await tx
+    .update(tournament_units)
+    .set({ nickname })
+    .where(
+      and(
+        eq(tournament_units.size, 1),
+        inArray(
+          tournament_units.id,
+          tx
+            .select({ id: players_to_units.unitId })
+            .from(players_to_units)
+            .where(eq(players_to_units.playerId, playerId)),
+        ),
+      ),
+    );
 }

@@ -11,6 +11,7 @@ import { affiliations, players } from '@/server/db/schema/players';
 import { games, players_to_units } from '@/server/db/schema/tournaments';
 import { publishClubNotification } from '@/server/events';
 import { refreshPlayerStats } from '@/server/mutations/player-stats';
+import { syncSoloUnitNicknames } from '@/server/mutations/tournament-units';
 import type { PlayerMergeInputModel } from '@/server/zod/players';
 import { openAffiliationStatusEnum } from '@/server/zod/enums';
 import { and, asc, countDistinct, eq, inArray } from 'drizzle-orm';
@@ -101,6 +102,8 @@ export async function mergePlayers({
       .update(affiliations)
       .set({ playerId: basePlayerId })
       .where(eq(affiliations.playerId, mergedPlayerId));
+
+    await syncSoloUnitNicknames(tx, mergedPlayerId, basePlayer.nickname);
 
     await tx
       .update(players_to_units)
