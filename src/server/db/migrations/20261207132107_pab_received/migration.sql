@@ -1,0 +1,1 @@
+ALTER TABLE "tournament_units" ADD COLUMN "is_pab_received" boolean DEFAULT false NOT NULL;

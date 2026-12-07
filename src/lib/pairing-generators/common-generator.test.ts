@@ -129,6 +129,7 @@ export const generatePlayerModel = mock(() => {
     colorIndex: INITIAL_COLOUR_INDEX,
 
     isOut: DEFAULT_IS_EXITED,
+    isPabReceived: false,
     place: DEFAULT_PLACE,
     number: null,
     addedAt: null,
@@ -236,16 +237,19 @@ function addGameToStats(
  * rebuilds a unit's results and colour index from its games.
  *
  * uses the same per-game deltas the server and the client apply, so seeded
- * units match production. a bye adds nothing here: the engine infers byes
- * from the game history itself, and adding one here counted it twice.
+ * units match production. an active unit with fewer games than rounds got
+ * the pairing-allocated bye, as the server records it; a withdrawn unit
+ * keeps its flag.
  *
  * @param player - unit to update
  * @param games - all games played so far
- * @returns the unit with wins, draws, losses and colour index rebuilt
+ * @param lastRound - the last round in the games
+ * @returns the unit with results, colour index and bye flag rebuilt
  */
 function updateSinglePlayerScore(
   player: UnitModel,
   games: GameModel[],
+  lastRound: number,
 ): UnitModel {
   const playerGames = getPlayerGames(games, player.id);
 
@@ -254,7 +258,13 @@ function updateSinglePlayerScore(
     stats = addGameToStats(stats, game, player.id);
   }
 
-  return { ...player, ...stats };
+  return {
+    ...player,
+    ...stats,
+    isPabReceived: player.isOut
+      ? player.isPabReceived
+      : playerGames.length < lastRound,
+  };
 }
 
 /**
@@ -268,6 +278,7 @@ function updateSinglePlayerScore(
  */
 export const updatePlayerScores = mock(
   (units: UnitModel[], games: GameModel[]): UnitModel[] => {
-    return units.map((unit) => updateSinglePlayerScore(unit, games));
+    const lastRound = Math.max(0, ...games.map((game) => game.roundNumber));
+    return units.map((unit) => updateSinglePlayerScore(unit, games, lastRound));
   },
 );

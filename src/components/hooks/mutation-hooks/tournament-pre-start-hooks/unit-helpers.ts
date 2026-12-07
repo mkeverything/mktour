@@ -29,6 +29,7 @@ const createBaseUnit = (
   colorIndex: 0,
   place: null,
   isOut: false,
+  isPabReceived: false,
   number,
   addedAt: addedAt ?? null,
   unitNickname,

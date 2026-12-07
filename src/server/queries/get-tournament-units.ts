@@ -27,6 +27,7 @@ export async function getRawTournamentUnits(
       colorIndex: tournament_units.colorIndex,
       place: tournament_units.place,
       isOut: tournament_units.isOut,
+      isPabReceived: tournament_units.isPabReceived,
       number: tournament_units.number,
       addedAt: tournament_units.addedAt,
       unitNickname: tournament_units.nickname,

@@ -21,7 +21,7 @@ import {
   SaveRoundInputModel,
   SetGameResultInputModel,
 } from '@/server/zod/tournaments';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
 
 export async function replaceRoundGames({
   tournamentId,
@@ -64,6 +64,30 @@ export async function replaceRoundGames({
   }
 
   await db.transaction(async (tx) => run(tx));
+}
+
+export async function recordPab({
+  database,
+  tournamentId,
+  roundGames,
+}: {
+  database: Transaction;
+  tournamentId: string;
+  roundGames: GameModel[];
+}) {
+  await database
+    .update(tournament_units)
+    .set({ isPabReceived: true })
+    .where(
+      and(
+        eq(tournament_units.tournamentId, tournamentId),
+        eq(tournament_units.isOut, false),
+        notInArray(
+          tournament_units.id,
+          roundGames.flatMap((game) => [game.whiteUnitId, game.blackUnitId]),
+        ),
+      ),
+    );
 }
 
 const hasSameRoundProjection = (
@@ -167,6 +191,7 @@ export async function saveRound({
     }
 
     await tx.insert(games).values(generatedGames);
+    await recordPab({ database: tx, tournamentId, roundGames: generatedGames });
     return generatedGames;
   });
 }

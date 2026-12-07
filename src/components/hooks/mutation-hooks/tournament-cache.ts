@@ -49,7 +49,7 @@ export const TOURNAMENT_CACHE_GRAPH = {
   finish: ['units', 'info'],
   // in-progress play.
   setGameResult: ['units', 'roundGames', 'allGames'],
-  saveRound: ['roundGames', 'allGames', 'info'],
+  saveRound: ['units', 'roundGames', 'allGames', 'info'],
   // tournament.info metadata edits.
   editTitle: ['info'],
   updateSwissRoundsNumber: ['info'],

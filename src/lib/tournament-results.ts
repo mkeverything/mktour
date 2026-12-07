@@ -37,18 +37,8 @@ export const hasSameStanding = (
   return unit.wins === previousUnit.wins;
 };
 
-export const calculateUnitScore = (
-  unit: UnitModel,
-  roundNumber: number,
-  unitGames: GameModel[],
-): number => {
-  const wins = unit.wins;
-  const draws = unit.draws * 0.5;
-
-  const byes = unit.isOut ? 0 : Math.max(0, roundNumber - unitGames.length);
-
-  return wins + draws + byes;
-};
+export const calculateUnitScore = (unit: UnitModel): number =>
+  unit.wins + unit.draws * 0.5 + (unit.isPabReceived ? 1 : 0);
 
 export const calculateBuchholzCut1 = (
   unit: Pick<UnitModel, 'id'>,
@@ -141,10 +131,7 @@ export const buildScoreMaps = (
 
   const unitScoresMap = new Map<string, number>();
   for (const u of units) {
-    const unitGames = allGames.filter(
-      (g) => g.whiteUnitId === u.id || g.blackUnitId === u.id,
-    );
-    unitScoresMap.set(u.id, calculateUnitScore(u, roundNumber, unitGames));
+    unitScoresMap.set(u.id, calculateUnitScore(u));
   }
 
   const tiebreakScoresMap = new Map<string, number>();

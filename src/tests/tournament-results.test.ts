@@ -24,6 +24,7 @@ function makePlayer(
     losses: 0,
     colorIndex: 0,
     isOut: false,
+    isPabReceived: false,
     place: null,
     number: null,
     addedAt: null,
@@ -67,142 +68,23 @@ function makeGame(
 }
 
 describe('calculateUnitScore', () => {
-  it('should return 0 for a player with no results in round 0', () => {
-    const player = makePlayer({
-      id: 'p1',
-      nickname: 'Alice',
-      wins: 0,
-      draws: 0,
-      losses: 0,
-    });
-    expect(calculateUnitScore(player, 0, [])).toBe(0);
-  });
-
-  it('should count wins as 1 point each', () => {
-    const player = makePlayer({
-      id: 'p1',
-      nickname: 'Alice',
-      wins: 3,
-      draws: 0,
-      losses: 0,
-    });
-    const games = [
-      makeGame({
-        whiteUnitId: 'p1',
-        blackUnitId: 'p2',
-        roundNumber: 1,
-        result: '1-0',
-      }),
-      makeGame({
-        whiteUnitId: 'p3',
-        blackUnitId: 'p1',
-        roundNumber: 2,
-        result: '0-1',
-      }),
-      makeGame({
-        whiteUnitId: 'p1',
-        blackUnitId: 'p4',
-        roundNumber: 3,
-        result: '1-0',
-      }),
-    ];
-    expect(calculateUnitScore(player, 3, games)).toBe(3);
-  });
-
-  it('should count draws as 0.5 points each', () => {
-    const player = makePlayer({
-      id: 'p1',
-      nickname: 'Alice',
-      wins: 0,
-      draws: 2,
-      losses: 0,
-    });
-    const games = [
-      makeGame({
-        whiteUnitId: 'p1',
-        blackUnitId: 'p2',
-        roundNumber: 1,
-        result: '1/2-1/2',
-      }),
-      makeGame({
-        whiteUnitId: 'p3',
-        blackUnitId: 'p1',
-        roundNumber: 2,
-        result: '1/2-1/2',
-      }),
-    ];
-    expect(calculateUnitScore(player, 2, games)).toBe(1);
-  });
-
-  it('should award bye points for missing rounds', () => {
-    // Player has 1 win in 3 rounds, 0 unfinished games → 2 byes
-    const player = makePlayer({
-      id: 'p1',
-      nickname: 'Alice',
-      wins: 1,
-      draws: 0,
-      losses: 0,
-    });
-    const games = [
-      makeGame({
-        whiteUnitId: 'p1',
-        blackUnitId: 'p2',
-        roundNumber: 1,
-        result: '1-0',
-      }),
-    ];
-    // sumOfResults = 1, unfinished = 0, actual = 1, byes = 3 - 1 = 2
-    // score = 1 + 2 + 0 = 3
-    expect(calculateUnitScore(player, 3, games)).toBe(3);
-  });
-
-  it('should not count unfinished games as byes', () => {
-    const player = makePlayer({
-      id: 'p1',
-      nickname: 'Alice',
-      wins: 1,
-      draws: 0,
-      losses: 0,
-    });
-    const games = [
-      makeGame({
-        whiteUnitId: 'p1',
-        blackUnitId: 'p2',
-        roundNumber: 1,
-        result: '1-0',
-      }),
-      makeGame({
-        whiteUnitId: 'p1',
-        blackUnitId: 'p3',
-        roundNumber: 2,
-        result: null,
-      }), // unfinished
-    ];
-    // sumOfResults = 1, unfinished = 1, actual = 2, byes = max(0, 2 - 2) = 0
-    // score = 1 + 0 + 0 = 1
-    expect(calculateUnitScore(player, 2, games)).toBe(1);
-  });
-
-  it('should not award bye points to withdrawn players', () => {
-    const player = makePlayer({
-      id: 'p1',
-      nickname: 'Alice',
-      wins: 1,
-      draws: 0,
-      losses: 0,
-      isOut: true,
-    });
-
-    const games = [
-      makeGame({
-        whiteUnitId: 'p1',
-        blackUnitId: 'p2',
-        roundNumber: 1,
-        result: '1-0',
-      }),
-    ];
-
-    expect(calculateUnitScore(player, 3, games)).toBe(1);
+  it('sums wins, half-point draws, and a recorded bye (even after withdrawal)', () => {
+    expect(
+      calculateUnitScore(
+        makePlayer({ id: 'p1', wins: 1, draws: 1, losses: 1 }),
+      ),
+    ).toBe(1.5);
+    expect(
+      calculateUnitScore(
+        makePlayer({
+          id: 'p1',
+          wins: 1,
+          draws: 1,
+          isPabReceived: true,
+          isOut: true,
+        }),
+      ),
+    ).toBe(2.5);
   });
 });
 
@@ -602,6 +484,30 @@ describe('sortUnitsByResultsWithMaps', () => {
 });
 
 describe('buildScoreMaps', () => {
+  it('uses isPabReceived rather than inferring byes from missing rounds', () => {
+    const players = [
+      makePlayer({ id: 'p1', wins: 1, isPabReceived: false }),
+      makePlayer({ id: 'p2', losses: 1, isPabReceived: true }),
+    ];
+    const games = [
+      makeGame({
+        whiteUnitId: 'p1',
+        blackUnitId: 'p2',
+        roundNumber: 1,
+        result: '1-0',
+      }),
+    ];
+
+    const { unitScoresMap } = buildScoreMaps(
+      players,
+      { format: 'swiss', ongoingRound: 3 },
+      games,
+    );
+
+    expect(unitScoresMap.get('p1')).toBe(1);
+    expect(unitScoresMap.get('p2')).toBe(1);
+  });
+
   it('should build correct score and tiebreak maps', () => {
     const players = [
       makePlayer({ id: 'p1', nickname: 'Alice', wins: 1, draws: 0, losses: 0 }),

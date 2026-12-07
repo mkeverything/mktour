@@ -15,8 +15,9 @@ const SEEDED_AT = new Date();
 type SeedPlayer = ReturnType<typeof playerRows>[number];
 type SeedTournament = Pick<
   typeof schema.tournaments.$inferInsert,
-  'id' | 'clubId' | 'type' | 'isRated' | 'roundsNumber' | 'ongoingRound'
+  'id' | 'clubId' | 'type' | 'isRated' | 'roundsNumber'
 > & {
+  ongoingRound: number;
   closed?: boolean;
   units: { players: SeedPlayer[]; place?: number }[];
   games: [
@@ -105,7 +106,7 @@ const MEMBER = userRow('club-member');
 const USERS = ids('user', 4).map(userRow);
 
 const CLUBS = ids('club', 5).map((id) => newClub(id));
-const READY = ids('ready', 20).map((id) => newClub(id, ['1-0', '1-0']));
+const READY = ids('ready', 21).map((id) => newClub(id, ['1-0', '1-0']));
 const ONGOING = ids('ongoing', 4).map((id) => newClub(id, ['1-0', null]));
 
 // founded on one date, so club lists tie. the first of four players is rated
@@ -218,6 +219,9 @@ const tournamentRows = (tournament: SeedTournament, createdAt: Date) => {
     draws: 0,
     losses: 0,
     colorIndex: 0,
+    isPabReceived:
+      games.filter(([, white, black]) => white === i || black === i).length <
+      tournament.ongoingRound,
   }));
   for (const [, white, black, result] of games) {
     const deltas = getUnitResultDeltas(null, result);

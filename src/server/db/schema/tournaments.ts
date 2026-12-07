@@ -95,6 +95,7 @@ export const tournament_units = pgTable(
     colorIndex: integer('color_index').default(0).notNull(),
     place: integer('place'),
     isOut: boolean('is_out').default(false).notNull(),
+    isPabReceived: boolean('is_pab_received').default(false).notNull(),
     number: integer('number'),
     addedAt: timestamp('added_at', { withTimezone: true, precision: 3 }),
     nickname: text('nickname').notNull(), // team nickname or solo player nickname

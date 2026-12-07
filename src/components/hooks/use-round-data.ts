@@ -1,3 +1,4 @@
+import { calculateUnitScore } from '@/lib/tournament-results';
 import { UnitModel } from '@/server/zod/tournaments';
 import { GameModel } from '@/server/zod/tournaments';
 import { useMemo } from 'react';
@@ -11,8 +12,7 @@ export const useRoundData = (
 
     const scores = new Map<string, number>();
     players.forEach((player) => {
-      const score = player.wins + player.draws * 0.5;
-      scores.set(player.id, score);
+      scores.set(player.id, calculateUnitScore(player));
     });
     return scores;
   }, [round, players]);

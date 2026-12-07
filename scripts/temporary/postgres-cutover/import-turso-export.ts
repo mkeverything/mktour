@@ -48,8 +48,9 @@ const RESHAPED_TABLES: PgTable[] = [
 ];
 // a derived projection: rebuilt from the imported source tables instead of copied
 const REBUILT_TABLES: PgTable[] = [schema.player_stats];
-// sqlite kept unit memberships without their tournament
+// sqlite kept unit memberships without their tournament, and units without a bye flag
 const SOURCE_QUERIES: Record<string, string> = {
+  tournament_units: 'select *, 0 as is_pab_received from tournament_units',
   players_to_units: `select players_to_units.*, tournament_units.tournament_id
     from players_to_units
     join tournament_units on tournament_units.id = players_to_units.unit_id`,
