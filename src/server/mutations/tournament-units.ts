@@ -415,16 +415,12 @@ export async function syncSoloUnitNicknames(
   await tx
     .update(tournament_units)
     .set({ nickname })
+    .from(players_to_units)
     .where(
       and(
+        eq(tournament_units.id, players_to_units.unitId),
         eq(tournament_units.size, 1),
-        inArray(
-          tournament_units.id,
-          tx
-            .select({ id: players_to_units.unitId })
-            .from(players_to_units)
-            .where(eq(players_to_units.playerId, playerId)),
-        ),
+        eq(players_to_units.playerId, playerId),
       ),
     );
 }

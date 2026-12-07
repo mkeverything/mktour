@@ -273,7 +273,7 @@ export const editPlayer = async ({
   }
 
   const result = await db.transaction(async (tx) => {
-    await lockClubs(tx, [player.clubId]);
+    if (payload.nickname !== undefined) await lockClubs(tx, [player.clubId]);
     const updated = (
       await tx
         .update(players)
