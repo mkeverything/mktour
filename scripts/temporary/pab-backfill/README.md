@@ -3,8 +3,9 @@
 migration `20261207132107_pab_received` adds `tournament_units.is_pab_received`. the
 backfill sets it from the games: a unit of a started tournament got its pairing-allocated
 bye in a round that has games but none of its own. a withdrawn unit counts rounds up to
-its last game, or round 1 if it has none. it only sets flags, never clears them, so it can
-run again and keeps flags set by hand or by new code.
+its last game, or round 1 if it has none. it clears a flag only where the unit has no
+round without its game, so it can run again: it keeps flags set by hand or by new code and
+drops ones a reset on the old version left behind.
 
 it writes nothing and fails while a unit is unresolved; it lists each one:
 
@@ -25,6 +26,7 @@ second one. on beta:
 3. run the backfill until it succeeds:
    `psql -v ON_ERROR_STOP=1 '<postgres url>' -f scripts/temporary/pab-backfill/backfill.sql`.
 4. merge; the deploy starts the new slot. if it fails, start the stopped slot again, and
-   repeat from step 1 before the next try.
+   repeat from step 1 before the next try; the rerun clears flags of tournaments the old
+   version reset.
 
 on prod, the cutover runs it after the import. delete this folder after prod.
