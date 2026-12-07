@@ -7,18 +7,20 @@ JOIN tournament t ON t.id = g.tournament_id
 WHERE t.started_at IS NOT NULL;
 
 CREATE TEMP VIEW pab_units AS
-SELECT u.id, u.tournament_id, u.is_out, u.is_pab_received, COALESCE((
-  SELECT max(g.round_number)
-  FROM game g
-  WHERE g.white_unit_id = u.id OR g.black_unit_id = u.id
-), 0) AS last_round
-FROM tournament_units u;
+SELECT u.id, u.tournament_id, u.is_out, u.is_pab_received,
+  t.closed_at IS NOT NULL AS is_closed, COALESCE((
+    SELECT max(g.round_number)
+    FROM game g
+    WHERE g.white_unit_id = u.id OR g.black_unit_id = u.id
+  ), 0) AS last_round
+FROM tournament_units u
+JOIN tournament t ON t.id = u.tournament_id;
 
 CREATE TEMP VIEW pab_empty AS
 SELECT u.id, u.tournament_id, u.is_out, u.is_pab_received, u.last_round, r.round_number
 FROM pab_units u
 JOIN pab_rounds r ON r.tournament_id = u.tournament_id
-WHERE (NOT u.is_out OR r.round_number <= u.last_round + 1)
+WHERE (NOT u.is_out OR (NOT u.is_closed AND r.round_number <= u.last_round + 1))
   AND NOT EXISTS (
     SELECT 1
     FROM game g
