@@ -250,6 +250,14 @@ export const editPlayer = async ({
 
   if (payload.nickname !== undefined) {
     payload.nickname = normalizePlayerNickname(payload.nickname);
+    const conflict = await playerExistsInClub({
+      nickname: payload.nickname,
+      clubId: player.clubId,
+      excludePlayerId: playerId,
+    });
+    if (conflict) {
+      throw new AppError('PLAYER_EXISTS_ERROR');
+    }
   }
 
   const hasAtLeastOneField = Object.values(payload).some(
@@ -265,25 +273,6 @@ export const editPlayer = async ({
   }
 
   const result = await db.transaction(async (tx) => {
-    const [lockedPlayer] = await tx
-      .select({ id: players.id, clubId: players.clubId })
-      .from(players)
-      .where(eq(players.id, playerId))
-      .for('update');
-    if (!lockedPlayer) throw new AppError('PLAYER_NOT_FOUND');
-
-    if (payload.nickname !== undefined) {
-      const conflict = await playerExistsInClub({
-        nickname: payload.nickname,
-        clubId: lockedPlayer.clubId,
-        excludePlayerId: playerId,
-        database: tx,
-      });
-      if (conflict) {
-        throw new AppError('PLAYER_EXISTS_ERROR');
-      }
-    }
-
     const updated = (
       await tx
         .update(players)
@@ -291,16 +280,14 @@ export const editPlayer = async ({
         .where(eq(players.id, playerId))
         .returning()
     ).at(0);
-    if (!updated) throw new AppError('PLAYER_NOT_EDITED');
-
-    if (payload.nickname !== undefined) {
-      await syncSoloUnitNicknames(tx, playerId, payload.nickname);
+    if (updated && payload.nickname !== undefined) {
+      await syncSoloUnitNicknames(tx, playerId, updated.nickname);
     }
-
     return updated;
   });
-
   revalidatePath(`/player/${playerId}`);
+
+  if (!result) throw new AppError('PLAYER_NOT_EDITED');
   return result;
 };
 
