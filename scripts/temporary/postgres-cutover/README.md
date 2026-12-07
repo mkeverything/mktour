@@ -76,9 +76,10 @@ deploy starts its slot with the new one, and its smoke test reads the database t
 
 ## 7. deploy and reopen
 
-merge, and ci deploys the release. check a few player, club and tournament pages, then
-turn prod's maintenance off; beta reopens with the deploy. from then on, rolling back to a
-turso-era image also needs the old env file, and loses every write made since.
+merge, and ci deploys the release. on prod, run `scripts/temporary/solo-unit-nicknames/`.
+check a few player, club and tournament pages, then turn prod's maintenance off; beta
+reopens with the deploy. from then on, rolling back to a turso-era image also needs the
+old env file, and loses every write made since.
 
 a failed deploy leaves the old slot as it was, still on turso, which has had no writes
 since the export. on prod, turn maintenance off. on beta, start the stopped slot: a
