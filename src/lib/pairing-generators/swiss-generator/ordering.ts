@@ -73,7 +73,7 @@ export function getInitialOrdering(matchedEntities: ChessTournamentEntity[]) {
   const nameSortedEntities = matchedEntities.toSorted(
     (firstPlayer, secondPlayer) =>
       firstPlayer.entityNickname.localeCompare(secondPlayer.entityNickname) ||
-      firstPlayer.entityId.localeCompare(secondPlayer.entityId),
+      (firstPlayer.entityId < secondPlayer.entityId ? -1 : 1),
   );
 
   const titleSortedEntities = nameSortedEntities.toSorted(

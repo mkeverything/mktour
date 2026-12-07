@@ -5,7 +5,8 @@ import { createUnit } from '@/lib/tournament-dashboard';
 import { baselineUnitSort } from '@/lib/tournament-results';
 import { newid } from '@/lib/utils';
 import { db, type Transaction } from '@/server/db';
-import { lockPlayers, lockTournament } from '@/server/db/locks';
+import { lockTournament } from '@/server/db/locks';
+import { players } from '@/server/db/schema/players';
 import {
   players_to_units,
   tournament_units,
@@ -14,6 +15,7 @@ import { getRawTournamentUnits } from '@/server/queries/get-tournament-units';
 import { getTournamentById } from '@/server/queries/tournament-helpers';
 import type { PlayerFormModel, PlayerInsertModel } from '@/server/zod/players';
 import type { UnitModel } from '@/server/zod/tournaments';
+import { eq } from 'drizzle-orm';
 import { createPlayer } from './club-managing';
 import { applyPreStartUnitOrder } from './tournament-unit-order';
 
@@ -68,7 +70,11 @@ export async function addSoloUnit(
     if (tournament.closedAt) throw new AppError('TOURNAMENT_ALREADY_FINISHED');
     if (tournament.startedAt) throw new AppError('TOURNAMENT_ALREADY_STARTED');
     if (tournament.type !== 'solo') throw new AppError('NOT_SOLO_TOURNAMENT');
-    const [lockedPlayer] = await lockPlayers(d, [player.id]);
+    const [lockedPlayer] = await d
+      .select()
+      .from(players)
+      .where(eq(players.id, player.id))
+      .for('share');
     if (!lockedPlayer) throw new AppError('PLAYER_NOT_FOUND');
     const existingMembership = await d.query.players_to_units.findFirst({
       where: { tournamentId, playerId: player.id },
