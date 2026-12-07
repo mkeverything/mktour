@@ -2,6 +2,7 @@
 
 import { useTRPC } from '@/components/trpc/client';
 import type { AppRouter } from '@/server/api';
+import type { GameModel } from '@/server/zod/tournaments';
 import {
   type QueryKey,
   useIsMutating,
@@ -145,5 +146,23 @@ export const useTournamentCache = (tournamentId: string) => {
     [pendingWriters, queryClient, trpc, tournamentId],
   );
 
-  return { pendingWriters, settle, refresh };
+  const recordPab = useCallback(
+    (roundGames: GameModel[]) => {
+      const paired = new Set(
+        roundGames.flatMap((game) => [game.whiteUnitId, game.blackUnitId]),
+      );
+      const queryKey = trpc.tournament.units.queryKey({ tournamentId });
+      queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, (units) =>
+        units?.map((unit) =>
+          unit.isOut || paired.has(unit.id)
+            ? unit
+            : { ...unit, isPabReceived: true },
+        ),
+      );
+    },
+    [queryClient, trpc, tournamentId],
+  );
+
+  return { pendingWriters, settle, refresh, recordPab };
 };
