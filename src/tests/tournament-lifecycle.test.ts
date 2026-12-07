@@ -274,6 +274,28 @@ describe('finishing a tournament', () => {
 });
 
 describe('recording the pairing-allocated bye', () => {
+  test('resetTournament clears it and startTournament gives it to the round-1 recipient', async () => {
+    const { tournamentId, unitIds } = fixtures.ready.next().value!;
+    const pabIds = async () =>
+      (await getRawTournamentUnits(tournamentId))
+        .filter((unit) => unit.isPabReceived)
+        .map((unit) => unit.id);
+
+    await resetTournament({ tournamentId });
+    expect(await pabIds()).toEqual([]);
+
+    const roundGames = await startTournament({
+      tournamentId,
+      startedAt: new Date(),
+      format: 'swiss',
+      roundsNumber: 2,
+    });
+    const paired = new Set(
+      roundGames.flatMap((game) => [game.whiteUnitId, game.blackUnitId]),
+    );
+    expect(await pabIds()).toEqual(unitIds.filter((id) => !paired.has(id)));
+  });
+
   test('saveRound marks the round-2 bye recipient and skips the round-1 recipient', async () => {
     const { tournamentId, unitIds } = fixtures.ready.next().value!;
     await updateSwissRoundsNumber({ tournamentId, roundsNumber: 2 });
