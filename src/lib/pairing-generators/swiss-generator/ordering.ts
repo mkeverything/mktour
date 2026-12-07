@@ -1,6 +1,8 @@
 import { ChessTournamentEntity } from '@/lib/pairing-generators/common-generator';
 import { GameModel } from '@/server/zod/tournaments';
 
+const NICKNAME_COLLATOR = new Intl.Collator('en');
+
 /**
  * Generic numeric comparison for sorting (ascending order - lower values first)
  *
@@ -72,9 +74,9 @@ export function compareByScore(
 export function getInitialOrdering(matchedEntities: ChessTournamentEntity[]) {
   const nameSortedEntities = matchedEntities.toSorted(
     (firstPlayer, secondPlayer) =>
-      firstPlayer.entityNickname.localeCompare(
+      NICKNAME_COLLATOR.compare(
+        firstPlayer.entityNickname,
         secondPlayer.entityNickname,
-        'en',
       ),
   );
 
