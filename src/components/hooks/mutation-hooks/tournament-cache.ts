@@ -151,9 +151,14 @@ export const useTournamentCache = (tournamentId: string) => {
     (roundGames: GameModel[]) => {
       const queryKey = trpc.tournament.units.queryKey({ tournamentId });
       queryClient.cancelQueries({ queryKey });
-      queryClient.setQueryData(queryKey, (units) =>
-        units ? applyPabToUnits(units, roundGames) : undefined,
-      );
+      queryClient.setQueryData(queryKey, (units) => {
+        if (!units) return undefined;
+        try {
+          return applyPabToUnits(units, roundGames);
+        } catch {
+          return units;
+        }
+      });
     },
     [queryClient, trpc, tournamentId],
   );

@@ -1,6 +1,7 @@
 import { mock } from 'bun:test';
 
 import { getUnitResultDeltas } from '@/lib/game-result-deltas';
+import { applyPabToUnits } from '@/lib/pab';
 import { newid } from '@/lib/utils';
 import { ClubModel } from '@/server/zod/clubs';
 import { GameResult } from '@/server/zod/enums';
@@ -237,19 +238,15 @@ function addGameToStats(
  * rebuilds a unit's results and colour index from its games.
  *
  * uses the same per-game deltas the server and the client apply, so seeded
- * units match production. an active unit with fewer games than rounds got
- * the pairing-allocated bye, as the server records it; a withdrawn unit
- * keeps its flag.
+ * units match production.
  *
  * @param player - unit to update
  * @param games - all games played so far
- * @param lastRound - the last round in the games
- * @returns the unit with results, colour index and bye flag rebuilt
+ * @returns the unit with wins, draws, losses and colour index rebuilt
  */
 function updateSinglePlayerScore(
   player: UnitModel,
   games: GameModel[],
-  lastRound: number,
 ): UnitModel {
   const playerGames = getPlayerGames(games, player.id);
 
@@ -258,27 +255,27 @@ function updateSinglePlayerScore(
     stats = addGameToStats(stats, game, player.id);
   }
 
-  return {
-    ...player,
-    ...stats,
-    isPabReceived: player.isOut
-      ? player.isPabReceived
-      : playerGames.length < lastRound,
-  };
+  return { ...player, ...stats };
 }
 
 /**
- * rebuilds every unit's wins, draws, losses and colour index from the games so far.
+ * rebuilds every unit's wins, draws, losses, colour index and bye flag from the games so far.
  *
  * swiss tests call this between rounds so the engine sees the state production would.
  *
  * @param units - units to update
  * @param games - all games played so far
- * @returns the units with results and colour index rebuilt
+ * @returns the units with results, colour index and bye flags rebuilt
  */
 export const updatePlayerScores = mock(
   (units: UnitModel[], games: GameModel[]): UnitModel[] => {
-    const lastRound = Math.max(0, ...games.map((game) => game.roundNumber));
-    return units.map((unit) => updateSinglePlayerScore(unit, games, lastRound));
+    const gamesByRound = Map.groupBy(games, (game) => game.roundNumber);
+
+    let unitsWithPab = units;
+    for (const roundGames of gamesByRound.values()) {
+      unitsWithPab = applyPabToUnits(unitsWithPab, roundGames);
+    }
+
+    return unitsWithPab.map((unit) => updateSinglePlayerScore(unit, games));
   },
 );

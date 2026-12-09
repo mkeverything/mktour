@@ -29,14 +29,10 @@ export const applyPabToUnits = <T extends PabUnit>(
   units: T[],
   roundGames: readonly PairedGame[],
 ): T[] => {
-  try {
-    const receiver = findPabReceiver(units, roundGames);
-    if (!receiver) return units;
-    return units.with(units.indexOf(receiver), {
-      ...receiver,
-      isPabReceived: true,
-    });
-  } catch {
-    return units;
-  }
+  const receiver = findPabReceiver(units, roundGames);
+  if (!receiver) return units;
+  return units.with(units.indexOf(receiver), {
+    ...receiver,
+    isPabReceived: true,
+  });
 };
