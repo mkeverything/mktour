@@ -3,6 +3,7 @@ import Graph from 'graphology';
 import type { ChessTournamentEntity } from '@/lib/pairing-generators/common-generator';
 import { getSwissColouredPair } from '@/lib/pairing-generators/swiss-generator/colouring';
 import { EDGE_WEIGHT_ATTRIBUTE } from '@/lib/pairing-generators/swiss-generator/matching/weighted-operations';
+import { compareByPairingNumber } from '@/lib/pairing-generators/swiss-generator/ordering';
 import {
   canEntityReceivePAB,
   getTopscorers,
@@ -27,25 +28,26 @@ const DEFAULT_SCOREGROUP_COUNT = 0;
 const GRAPH_TYPE = 'undirected' as const;
 
 /**
- * Computes the number of players at each score level.
+ * Computes the number of players at each score level and each player's
+ * position within its scoregroup by pairing number.
  *
  * Used by RANKING criterion to calculate ideal S1↔S2 pairing differences.
  *
  * @param players - All players in the tournament
- * @returns Map from score to count of players with that score
+ * @returns Scoregroup sizes by score and scoregroup positions by entity id
  */
-function computeScoregroupSizes(
-  players: readonly ChessTournamentEntity[],
-): ScoregroupSizeMap {
-  const sizes: ScoregroupSizeMap = new Map();
+function computeScoregroups(players: readonly ChessTournamentEntity[]) {
+  const scoregroupSizes: ScoregroupSizeMap = new Map();
+  const scoregroupPositions = new Map<string, number>();
 
-  for (const player of players) {
-    const currentCount =
-      sizes.get(player.entityScore) ?? DEFAULT_SCOREGROUP_COUNT;
-    sizes.set(player.entityScore, currentCount + 1);
+  for (const player of players.toSorted(compareByPairingNumber)) {
+    const position =
+      scoregroupSizes.get(player.entityScore) ?? DEFAULT_SCOREGROUP_COUNT;
+    scoregroupPositions.set(player.entityId, position);
+    scoregroupSizes.set(player.entityScore, position + 1);
   }
 
-  return sizes;
+  return { scoregroupSizes, scoregroupPositions };
 }
 
 /**
@@ -61,7 +63,7 @@ export function createWeightContext(
   players: readonly ChessTournamentEntity[],
   roundNumber: number,
 ): WeightContext {
-  const scoregroupSizes = computeScoregroupSizes(players);
+  const { scoregroupSizes, scoregroupPositions } = computeScoregroups(players);
 
   return {
     roundNumber,
@@ -70,6 +72,7 @@ export function createWeightContext(
     maxPossibleScore: roundNumber - 1,
     hasOddPlayers: players.length % 2 === 1,
     scoregroupSizes,
+    scoregroupPositions,
   };
 }
 
