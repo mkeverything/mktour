@@ -198,6 +198,7 @@ export async function startTournament({
     const tournament = await lockTournament(tx, tournamentId);
     if (!tournament) throw new AppError('TOURNAMENT_NOT_FOUND');
     if (tournament.closedAt) throw new AppError('TOURNAMENT_ALREADY_FINISHED');
+    if (tournament.startedAt) throw new AppError('TOURNAMENT_ALREADY_STARTED');
     const roundGames = await preparePreStartPairings(tournamentId, tx);
     const value = await tx
       .update(tournaments)

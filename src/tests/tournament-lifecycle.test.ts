@@ -294,6 +294,15 @@ describe('recording the pairing-allocated bye', () => {
       roundGames.flatMap((game) => [game.whiteUnitId, game.blackUnitId]),
     );
     expect(await pabIds()).toEqual(unitIds.filter((id) => !paired.has(id)));
+
+    await expect(
+      startTournament({
+        tournamentId,
+        startedAt: new Date(),
+        format: 'swiss',
+        roundsNumber: 2,
+      }),
+    ).rejects.toMatchObject({ message: 'TOURNAMENT_ALREADY_STARTED' });
   });
 
   test('saveRound marks the round-2 bye recipient and skips the round-1 recipient', async () => {
