@@ -178,7 +178,7 @@ async function preparePreStartPairings(
     newGames: roundGames,
     database,
   });
-  await recordPab({ database, tournamentId, roundGames });
+  await recordPab({ database, tournamentId, units, roundGames });
   return roundGames;
 }
 

@@ -14,7 +14,7 @@ export default function useTournamentStart(
   const t = useTranslations('Toasts');
   const tErrors = useTranslations('Errors');
   const trpc = useTRPC();
-  const { settle, recordPab } = useTournamentCache(tournamentId);
+  const { settle, applyPab } = useTournamentCache(tournamentId);
   return useMutation(
     trpc.tournament.start.mutationOptions({
       scope: { id: `tournament-pre-start:${tournamentId}` },
@@ -45,7 +45,7 @@ export default function useTournamentStart(
             trpc.tournament.allGames.queryKey({ tournamentId }),
             games,
           );
-          recordPab(games);
+          applyPab(games);
         }
       },
       onSettled: () => settle('start'),
