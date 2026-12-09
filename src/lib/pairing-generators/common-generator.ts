@@ -329,7 +329,7 @@ export function convertUnitToEntity(
   if (unitModel.number === null) {
     throw new AppError('PAIRING_GENERATOR_ERROR', {
       cause: 'NUMBER_IS_NULL',
-    });
+    }); // FIXME - this is leftover, doesn't look right after we separate pairingNumber from number
   }
 
   // Filter games involving this player (either as white or black)
@@ -366,7 +366,7 @@ export function convertUnitToEntity(
         unitModel.players.length,
     ), // FIXME - are we good with taking average rating for doubles|teams?
     gamesPlayed: unitModel.draws + unitModel.wins + unitModel.losses,
-    pairingNumber: unitModel.number,
+    pairingNumber: unitModel.number, // FIXME definitely
     entityTitle: ChessTitle.GM,
     entityScore,
     previousGames,
