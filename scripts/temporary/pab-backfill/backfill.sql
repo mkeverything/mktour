@@ -17,10 +17,11 @@ FROM tournament_units u
 JOIN tournament t ON t.id = u.tournament_id;
 
 CREATE TEMP VIEW pab_empty AS
-SELECT u.id, u.tournament_id, u.is_out, u.is_pab_received, u.last_round, r.round_number
+SELECT u.id, u.tournament_id, u.is_out, u.is_pab_received, u.is_closed, u.last_round,
+  r.round_number
 FROM pab_units u
 JOIN pab_rounds r ON r.tournament_id = u.tournament_id
-WHERE (NOT u.is_out OR (NOT u.is_closed AND r.round_number <= u.last_round + 1))
+WHERE (NOT u.is_out OR r.round_number <= u.last_round + 1)
   AND NOT EXISTS (
     SELECT 1
     FROM game g
@@ -32,7 +33,7 @@ WHERE (NOT u.is_out OR (NOT u.is_closed AND r.round_number <= u.last_round + 1))
 CREATE TEMP VIEW pab_byes AS
 SELECT id, tournament_id, round_number
 FROM pab_empty
-WHERE NOT is_out OR round_number <= greatest(last_round, 1);
+WHERE NOT is_out OR (NOT is_closed AND round_number <= greatest(last_round, 1));
 
 CREATE TEMP VIEW pab_unresolved AS
 SELECT id AS unit_id, tournament_id,
@@ -45,6 +46,7 @@ SELECT e.id, e.tournament_id,
   'withdrew after round ' || e.last_round || ' or got the bye in round ' || e.round_number
 FROM pab_empty e
 WHERE e.is_out
+  AND NOT e.is_closed
   AND e.last_round > 0
   AND e.round_number = e.last_round + 1
   AND NOT e.is_pab_received

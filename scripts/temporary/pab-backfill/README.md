@@ -3,10 +3,10 @@
 migration `20261207132107_pab_received` adds `tournament_units.is_pab_received`. the
 backfill sets it from the games: a unit of a started tournament got its pairing-allocated
 bye in a round that has games but none of its own. a withdrawn unit counts rounds up to
-its last game, or round 1 if it has none; in a finished tournament it gets no flag, since
-its saved places came from scores without that bye. it clears a flag only where the unit has no
-round without its game, so it can run again: it keeps flags set by hand or by new code and
-drops ones a reset on the old version left behind.
+its last game, or round 1 if it has none; in a finished tournament the backfill doesn't
+flag it, since its saved places came from scores without that bye. it clears a flag only
+where the unit has no round without its game, so it can run again: it keeps flags set by
+hand or by new code and drops ones a reset on the old version left behind.
 
 it writes nothing and fails while a unit is unresolved; it lists each one:
 
