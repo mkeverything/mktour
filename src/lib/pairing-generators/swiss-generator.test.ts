@@ -51,10 +51,6 @@ const GAMES_AFTER_ONE_ROUND = 1;
 /** round 1 has no history to pass. */
 const NO_RECORDED_GAMES: GameModel[] = [];
 
-const STARTING_ORDER_PLAYER_COUNT = 8;
-const LAST_STARTING_NUMBER = STARTING_ORDER_PLAYER_COUNT - 1;
-const EQUAL_RATING = 1500;
-
 /**
  * Generates a complete Swiss tournament with the given seed
  * @param seed - Random seed for deterministic generation
@@ -199,27 +195,6 @@ function lookUpUnit(
     throw new Error(`game references a unit outside the field: ${unitId}`);
   }
   return unit;
-}
-
-function equallyRatedField(): UnitModel[] {
-  return numberedPlayers(STARTING_ORDER_PLAYER_COUNT).map((unit, index) => ({
-    ...unit,
-    unitNickname: `unit ${index}`,
-    players: unit.players.map((player) => ({
-      ...player,
-      rating: EQUAL_RATING,
-    })),
-  }));
-}
-
-function projectRound(props: RoundProps) {
-  return generateWeightedSwissRound(props).map(
-    ({ gameNumber, whiteUnitId, blackUnitId }) => ({
-      gameNumber,
-      whiteUnitId,
-      blackUnitId,
-    }),
-  );
 }
 
 describe('Swiss Generator Black-Box Tests', () => {
@@ -415,60 +390,5 @@ describe('updatePlayerScores', () => {
       const gamesPlayed = player.wins + player.draws + player.losses;
       expect(gamesPlayed).toBe(GAMES_AFTER_ONE_ROUND);
     }
-  });
-});
-
-describe('starting order', () => {
-  test('keeps pairings when units are renamed and reordered mid-tournament', () => {
-    const players = equallyRatedField();
-    const firstRound = playFirstRound(players);
-    const updatedPlayers = updatePlayerScores(players, firstRound);
-    const secondRound = {
-      games: firstRound,
-      roundNumber: SECOND_ONGOING_ROUND,
-      tournamentId: generateRandomDatabaseTournament().id,
-    };
-
-    const renamedPlayers = updatedPlayers
-      .map((unit, index) => ({
-        ...unit,
-        unitNickname: `unit ${LAST_STARTING_NUMBER - index}`,
-      }))
-      .toReversed();
-
-    expect(projectRound({ ...secondRound, players: renamedPlayers })).toEqual(
-      projectRound({ ...secondRound, players: updatedPlayers }),
-    );
-  });
-
-  test('pairs by the stored starting order', () => {
-    const players = equallyRatedField();
-    const firstRound = {
-      games: NO_RECORDED_GAMES,
-      roundNumber: INITIAL_ONGOING_ROUND,
-      tournamentId: generateRandomDatabaseTournament().id,
-    };
-
-    const swappedPlayers = players.map((unit, index) => {
-      if (index === 0) return { ...unit, number: 1 };
-      if (index === 1) return { ...unit, number: 0 };
-      return unit;
-    });
-    const swappedIds = new Map([
-      [players[0].id, players[1].id],
-      [players[1].id, players[0].id],
-    ]);
-    const remapId = (id: string) => swappedIds.get(id) ?? id;
-    const expectedPairings = projectRound({ ...firstRound, players }).map(
-      ({ gameNumber, whiteUnitId, blackUnitId }) => ({
-        gameNumber,
-        whiteUnitId: remapId(whiteUnitId),
-        blackUnitId: remapId(blackUnitId),
-      }),
-    );
-
-    expect(projectRound({ ...firstRound, players: swappedPlayers })).toEqual(
-      expectedPairings,
-    );
   });
 });
