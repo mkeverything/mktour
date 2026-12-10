@@ -17,11 +17,13 @@ export const findPabReceiver = <T extends PabUnit>(
   if (receivers.length === 0) return null;
   if (receivers.length > 1) {
     throw new AppError('PAIRING_GENERATOR_ERROR', {
-      details: 'more than one unit is simultaneously receiving a pab',
+      details: `more than one unit is simultaneously receiving a pab: ${receivers.map(({ id }) => id).join(', ')}`,
     });
   }
   const [receiver] = receivers;
-  if (receiver.isPabReceived) throw new AppError('PAB_DUPLICATE');
+  if (receiver.isPabReceived) {
+    throw new AppError('PAB_DUPLICATE', { details: receiver.id });
+  }
   return receiver;
 };
 

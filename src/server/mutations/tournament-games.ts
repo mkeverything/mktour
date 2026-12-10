@@ -92,7 +92,9 @@ export async function recordPab({
         eq(tournament_units.isPabReceived, false),
       ),
     );
-  if (!result.rowCount) throw new AppError('PAB_DUPLICATE');
+  if (!result.rowCount) {
+    throw new AppError('PAB_DUPLICATE', { details: receiver.id });
+  }
 }
 
 const hasSameRoundProjection = (

@@ -72,7 +72,7 @@ then run the pab backfill against the target until it succeeds; when it lists un
 resolve them as `scripts/temporary/pab-backfill/` describes:
 
 ```sh
-psql -v ON_ERROR_STOP=1 '<postgres url>' -f scripts/temporary/pab-backfill/backfill.sql
+TARGET_DATABASE_URL='<postgres url>' bun scripts/temporary/pab-backfill/backfill.ts
 ```
 
 ## 6. switch environment variables
