@@ -1094,12 +1094,12 @@ export function computeRankingPenalty(penaltyInput: PenaltyInput): number {
       });
     }
 
-    const { scoregroupPositions } = penaltyInput.context;
-    const whitePosition = scoregroupPositions.get(whiteEntity.entityId);
-    const blackPosition = scoregroupPositions.get(blackEntity.entityId);
+    const { rankingPositions } = penaltyInput.context;
+    const whitePosition = rankingPositions.get(whiteEntity.entityId);
+    const blackPosition = rankingPositions.get(blackEntity.entityId);
     if (whitePosition === undefined || blackPosition === undefined) {
       throw new AppError('PAIRING_GENERATOR_ERROR', {
-        cause: 'Scoregroup position not found',
+        cause: 'Ranking position not found',
       });
     }
 

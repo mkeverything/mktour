@@ -3,7 +3,10 @@ import Graph from 'graphology';
 import type { ChessTournamentEntity } from '@/lib/pairing-generators/common-generator';
 import { getSwissColouredPair } from '@/lib/pairing-generators/swiss-generator/colouring';
 import { EDGE_WEIGHT_ATTRIBUTE } from '@/lib/pairing-generators/swiss-generator/matching/weighted-operations';
-import { compareByPairingNumber } from '@/lib/pairing-generators/swiss-generator/ordering';
+import {
+  compareByPairingNumber,
+  compareByScore,
+} from '@/lib/pairing-generators/swiss-generator/ordering';
 import {
   canEntityReceivePAB,
   getTopscorers,
@@ -49,20 +52,15 @@ function computeScoregroupSizes(
   return sizes;
 }
 
-function computeScoregroupPositions(
+function computeRankingPositions(
   players: readonly ChessTournamentEntity[],
 ): Map<string, number> {
-  const positions = new Map<string, number>();
-  const nextPositionByScore = new Map<number, number>();
-
-  for (const player of players.toSorted(compareByPairingNumber)) {
-    const position =
-      nextPositionByScore.get(player.entityScore) ?? DEFAULT_SCOREGROUP_COUNT;
-    positions.set(player.entityId, position);
-    nextPositionByScore.set(player.entityScore, position + 1);
-  }
-
-  return positions;
+  return new Map(
+    players
+      .toSorted(compareByPairingNumber)
+      .toSorted(compareByScore)
+      .map((player, index) => [player.entityId, index]),
+  );
 }
 
 /**
@@ -79,7 +77,7 @@ export function createWeightContext(
   roundNumber: number,
 ): WeightContext {
   const scoregroupSizes = computeScoregroupSizes(players);
-  const scoregroupPositions = computeScoregroupPositions(players);
+  const rankingPositions = computeRankingPositions(players);
 
   return {
     roundNumber,
@@ -88,7 +86,7 @@ export function createWeightContext(
     maxPossibleScore: roundNumber - 1,
     hasOddPlayers: players.length % 2 === 1,
     scoregroupSizes,
-    scoregroupPositions,
+    rankingPositions,
   };
 }
 
