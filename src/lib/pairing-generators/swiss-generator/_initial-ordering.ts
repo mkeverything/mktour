@@ -1,6 +1,8 @@
 import { ChessTournamentEntity } from '@/lib/pairing-generators/common-generator';
 import { compareNumeric } from '@/lib/pairing-generators/swiss-generator/ordering';
 
+const NICKNAME_COLLATOR = new Intl.Collator('en');
+
 /**
  * CURRENTLY UNUSED
  *
@@ -15,7 +17,10 @@ import { compareNumeric } from '@/lib/pairing-generators/swiss-generator/orderin
 export function getInitialOrdering(matchedEntities: ChessTournamentEntity[]) {
   const nameSortedEntities = matchedEntities.toSorted(
     (firstPlayer, secondPlayer) =>
-      firstPlayer.entityNickname.localeCompare(secondPlayer.entityNickname),
+      NICKNAME_COLLATOR.compare(
+        firstPlayer.entityNickname,
+        secondPlayer.entityNickname,
+      ),
   );
 
   const titleSortedEntities = nameSortedEntities.toSorted(
