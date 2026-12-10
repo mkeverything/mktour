@@ -4,6 +4,7 @@ import type { ChessTournamentEntity } from '@/lib/pairing-generators/common-gene
 import { convertUnitToEntity } from '@/lib/pairing-generators/common-generator';
 import { generatePlayerModel } from '@/lib/pairing-generators/common-generator.test';
 import { createWeightContext } from '@/lib/pairing-generators/swiss-generator/weighted-pairing/graph-builder';
+import { generateWeightedPairing } from '@/lib/pairing-generators/swiss-generator/weighted-pairing';
 import {
   ALL_CRITERIA,
   C5,
@@ -129,5 +130,42 @@ describe('C5 bye score', () => {
     });
 
     expect(lowerScorerWeight).toBeGreaterThan(higherScorerWeight);
+  });
+});
+
+describe('RANKING scoregroup positions', () => {
+  /**
+   * per fide handbook c.04.3 (fide dutch system):
+   * - art. 1.2 (order): equal-score players are ranked by ascending pairing
+   *   number, so [0, 2, 8, 10] orders as 0, 2, 8, 10 regardless of numeric gaps.
+   * - art. 3.1-3.3 (subgroups and tentative pairing): a 4-player homogeneous
+   *   bracket (maxpairs = 2) splits into s1 = [0, 2] and s2 = [8, 10] and pairs
+   *   them position-by-position: 1st in s1 vs 1st in s2 (0-8) and 2nd vs 2nd (2-10).
+   *
+   * test design: all four units share the same score, neutral colour index, and
+   * empty game history, so every higher criterion (c5-c21) ties and only the
+   * ranking criterion decides the matching. diffing raw pairing numbers gave
+   * 0-2 and 8-10 penalty 0 vs penalty 6 for 0-8 and 2-10, picking the wrong pairs.
+   */
+  test('pairs top half against bottom half when pairing numbers have gaps', () => {
+    const field = [0, 2, 8, 10].map((pairingNumber) =>
+      convertUnitToEntity(
+        unitWithResults(WON_ONE_LOST_REST, pairingNumber),
+        NO_RECORDED_GAMES,
+      ),
+    );
+
+    const pairs = generateWeightedPairing(field, ROUND_NUMBER)
+      .map(({ whiteEntity, blackEntity }) =>
+        [whiteEntity.pairingNumber, blackEntity.pairingNumber].toSorted(
+          (a, b) => a - b,
+        ),
+      )
+      .toSorted(([a], [b]) => a - b);
+
+    expect(pairs).toEqual([
+      [0, 8],
+      [2, 10],
+    ]);
   });
 });
