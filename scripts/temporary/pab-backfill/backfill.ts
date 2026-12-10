@@ -11,10 +11,20 @@ import {
   tournament_units,
   tournaments,
 } from '@/server/db/schema/tournaments';
-import { inArray } from 'drizzle-orm';
+import type {
+  GameModel,
+  TournamentModel,
+  UnitSelectModel,
+} from '@/server/zod/tournaments';
+import { inArray, isNotNull } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 
 const ACCEPT_UNRESOLVED = '--accept-unresolved';
+
+type Tournament = Pick<TournamentModel, 'id' | 'closedAt'>;
+type Unit = Pick<UnitSelectModel, 'id' | 'isOut' | 'isPabReceived'>;
+type Game = Pick<GameModel, 'roundNumber' | 'whiteUnitId' | 'blackUnitId'>;
+type Unresolved = { tournamentId: string; round: number; reason: string };
 
 const args = process.argv.slice(2);
 const targetUrl = process.env.TARGET_DATABASE_URL;
@@ -29,13 +39,10 @@ const db = drizzle({ connection: targetUrl });
 
 try {
   const counts = await db.transaction(async (tx) => {
-    const tournamentRows = await tx
-      .select({
-        id: tournaments.id,
-        startedAt: tournaments.startedAt,
-        closedAt: tournaments.closedAt,
-      })
+    const startedTournaments = await tx
+      .select({ id: tournaments.id, closedAt: tournaments.closedAt })
       .from(tournaments)
+      .where(isNotNull(tournaments.startedAt))
       .orderBy(tournaments.id);
     const unitRows = await tx
       .select({
@@ -53,8 +60,7 @@ try {
         whiteUnitId: games.whiteUnitId,
         blackUnitId: games.blackUnitId,
       })
-      .from(games)
-      .orderBy(games.roundNumber);
+      .from(games);
 
     const unitsByTournament = Map.groupBy(
       unitRows,
@@ -64,82 +70,22 @@ try {
       gameRows,
       (game) => game.tournamentId,
     );
+
     const receivers = new Set<string>();
-    const missingRoundUnits = new Set<string>();
-    const unresolved: {
-      tournamentId: string;
-      round: number;
-      reason: string;
-    }[] = [];
+    const unitsWithMissingRound = new Set<string>();
+    const unresolved: Unresolved[] = [];
 
-    for (const { id: tournamentId, startedAt, closedAt } of tournamentRows) {
-      if (!startedAt) continue;
-      const units = unitsByTournament.get(tournamentId) ?? [];
-      const rounds = Map.groupBy(
-        gamesByTournament.get(tournamentId) ?? [],
-        (game) => game.roundNumber,
+    for (const tournament of startedTournaments) {
+      const replay = replayTournament(
+        tournament,
+        unitsByTournament.get(tournament.id) ?? [],
+        gamesByTournament.get(tournament.id) ?? [],
       );
-      const lastRounds = new Map<string, number>();
-      for (const [round, roundGames] of rounds) {
-        for (const game of roundGames) {
-          lastRounds.set(game.whiteUnitId, round);
-          lastRounds.set(game.blackUnitId, round);
-        }
+      for (const id of replay.receivers) receivers.add(id);
+      for (const id of replay.unitsWithMissingRound) {
+        unitsWithMissingRound.add(id);
       }
-      const lastRound = (unitId: string) => lastRounds.get(unitId) ?? 0;
-      const byeRounds = new Set<number>();
-
-      for (const [round, roundGames] of rounds) {
-        const pairedIds = new Set(
-          roundGames.flatMap((game) => [game.whiteUnitId, game.blackUnitId]),
-        );
-        for (const unit of units) {
-          if (pairedIds.has(unit.id)) continue;
-          if (!unit.isOut || round <= lastRound(unit.id) + 1) {
-            missingRoundUnits.add(unit.id);
-          }
-        }
-        const roundUnits = units.map((unit) => ({
-          id: unit.id,
-          isOut:
-            unit.isOut &&
-            (closedAt !== null || round > Math.max(lastRound(unit.id), 1)),
-          isPabReceived: receivers.has(unit.id),
-        }));
-        try {
-          const receiver = findPabReceiver(roundUnits, roundGames);
-          if (!receiver) continue;
-          receivers.add(receiver.id);
-          byeRounds.add(round);
-        } catch (error) {
-          if (!(error instanceof AppError)) throw error;
-          byeRounds.add(round);
-          unresolved.push({
-            tournamentId,
-            round,
-            reason: `${error.message}: ${error.details}`,
-          });
-        }
-      }
-
-      for (const unit of units) {
-        const withdrawnAfter = lastRound(unit.id);
-        if (
-          unit.isOut &&
-          closedAt === null &&
-          withdrawnAfter > 0 &&
-          rounds.has(withdrawnAfter + 1) &&
-          !byeRounds.has(withdrawnAfter + 1) &&
-          !receivers.has(unit.id) &&
-          !unit.isPabReceived
-        ) {
-          unresolved.push({
-            tournamentId,
-            round: withdrawnAfter + 1,
-            reason: `${unit.id} withdrew after round ${withdrawnAfter} or got the bye in round ${withdrawnAfter + 1}`,
-          });
-        }
-      }
+      unresolved.push(...replay.unresolved);
     }
 
     if (unresolved.length > 0) {
@@ -151,23 +97,115 @@ try {
       }
     }
 
-    const cleared = unitRows
-      .filter((unit) => unit.isPabReceived && !missingRoundUnits.has(unit.id))
+    const toClear = unitRows
+      .filter(
+        (unit) => unit.isPabReceived && !unitsWithMissingRound.has(unit.id),
+      )
       .map((unit) => unit.id);
-    const set = unitRows
+    const toSet = unitRows
       .filter((unit) => !unit.isPabReceived && receivers.has(unit.id))
       .map((unit) => unit.id);
+
     await tx
       .update(tournament_units)
       .set({ isPabReceived: false })
-      .where(inArray(tournament_units.id, cleared));
+      .where(inArray(tournament_units.id, toClear));
     await tx
       .update(tournament_units)
       .set({ isPabReceived: true })
-      .where(inArray(tournament_units.id, set));
-    return { set: set.length, cleared: cleared.length };
+      .where(inArray(tournament_units.id, toSet));
+
+    return { set: toSet.length, cleared: toClear.length };
   });
   console.table(counts);
 } finally {
   await db.$client.end();
+}
+
+function getLastPlayedRounds(tournamentGames: Game[]) {
+  const lastRounds = new Map<string, number>();
+  for (const { roundNumber, whiteUnitId, blackUnitId } of tournamentGames) {
+    for (const unitId of [whiteUnitId, blackUnitId]) {
+      const current = lastRounds.get(unitId) ?? 0;
+      if (roundNumber > current) lastRounds.set(unitId, roundNumber);
+    }
+  }
+  return lastRounds;
+}
+
+function replayTournament(
+  tournament: Tournament,
+  units: Unit[],
+  tournamentGames: Game[],
+) {
+  const isClosed = tournament.closedAt !== null;
+  const rounds = Map.groupBy(tournamentGames, (game) => game.roundNumber);
+  const roundNumbers = [...rounds.keys()].toSorted((a, b) => a - b);
+  const lastRounds = getLastPlayedRounds(tournamentGames);
+  const lastRound = (unitId: string) => lastRounds.get(unitId) ?? 0;
+
+  const isOutForReplay = (unit: Unit, round: number) =>
+    unit.isOut && (isClosed || round > Math.max(lastRound(unit.id), 1));
+  const hasMissingRoundEvidence = (unit: Unit, round: number) =>
+    !unit.isOut || round <= lastRound(unit.id) + 1;
+
+  const receivers = new Set<string>();
+  const unitsWithMissingRound = new Set<string>();
+  const byeRounds = new Set<number>();
+  const unresolved: Unresolved[] = [];
+
+  for (const round of roundNumbers) {
+    const roundGames = rounds.get(round);
+    if (!roundGames) continue;
+    const pairedIds = new Set(
+      roundGames.flatMap((game) => [game.whiteUnitId, game.blackUnitId]),
+    );
+    for (const unit of units) {
+      if (!pairedIds.has(unit.id) && hasMissingRoundEvidence(unit, round)) {
+        unitsWithMissingRound.add(unit.id);
+      }
+    }
+
+    const roundUnits = units.map((unit) => ({
+      id: unit.id,
+      isOut: isOutForReplay(unit, round),
+      isPabReceived: receivers.has(unit.id),
+    }));
+    try {
+      const receiver = findPabReceiver(roundUnits, roundGames);
+      if (!receiver) continue;
+      receivers.add(receiver.id);
+      byeRounds.add(round);
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      byeRounds.add(round);
+      unresolved.push({
+        tournamentId: tournament.id,
+        round,
+        reason: `${error.message}: ${error.details}`,
+      });
+    }
+  }
+
+  if (isClosed) return { receivers, unitsWithMissingRound, unresolved };
+
+  for (const unit of units) {
+    if (!unit.isOut || unit.isPabReceived || receivers.has(unit.id)) continue;
+    const lastPlayed = lastRound(unit.id);
+    const nextRound = lastPlayed + 1;
+    if (
+      lastPlayed === 0 ||
+      !rounds.has(nextRound) ||
+      byeRounds.has(nextRound)
+    ) {
+      continue;
+    }
+    unresolved.push({
+      tournamentId: tournament.id,
+      round: nextRound,
+      reason: `${unit.id} withdrew after round ${lastPlayed} or got the bye in round ${nextRound}`,
+    });
+  }
+
+  return { receivers, unitsWithMissingRound, unresolved };
 }
