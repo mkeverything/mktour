@@ -1,7 +1,6 @@
 import { ChessTournamentEntity } from '@/lib/pairing-generators/common-generator';
 import { compareNumeric } from '@/lib/pairing-generators/swiss-generator/ordering';
 
-// unused for now; kept for future pro mode following strict fide initial ordering
 /**
  * CURRENTLY UNUSED
  *

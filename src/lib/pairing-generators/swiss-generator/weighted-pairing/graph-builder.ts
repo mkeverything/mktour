@@ -28,26 +28,43 @@ const DEFAULT_SCOREGROUP_COUNT = 0;
 const GRAPH_TYPE = 'undirected' as const;
 
 /**
- * Computes the number of players at each score level and each player's
- * position within its scoregroup by pairing number.
+ * Computes the number of players at each score level.
  *
  * Used by RANKING criterion to calculate ideal S1↔S2 pairing differences.
  *
  * @param players - All players in the tournament
- * @returns Scoregroup sizes by score and scoregroup positions by entity id
+ * @returns Map from score to count of players with that score
  */
-function computeScoregroups(players: readonly ChessTournamentEntity[]) {
-  const scoregroupSizes: ScoregroupSizeMap = new Map();
-  const scoregroupPositions = new Map<string, number>();
+function computeScoregroupSizes(
+  players: readonly ChessTournamentEntity[],
+): ScoregroupSizeMap {
+  const sizes: ScoregroupSizeMap = new Map();
 
-  for (const player of players.toSorted(compareByPairingNumber)) {
-    const position =
-      scoregroupSizes.get(player.entityScore) ?? DEFAULT_SCOREGROUP_COUNT;
-    scoregroupPositions.set(player.entityId, position);
-    scoregroupSizes.set(player.entityScore, position + 1);
+  for (const player of players) {
+    const currentCount =
+      sizes.get(player.entityScore) ?? DEFAULT_SCOREGROUP_COUNT;
+    sizes.set(player.entityScore, currentCount + 1);
   }
 
-  return { scoregroupSizes, scoregroupPositions };
+  return sizes;
+}
+
+function computeScoregroupPositions(
+  players: readonly ChessTournamentEntity[],
+): Map<string, number> {
+  const positions = new Map<string, number>();
+  const scoregroups = Map.groupBy(
+    players.toSorted(compareByPairingNumber),
+    (player) => player.entityScore,
+  );
+
+  for (const scoregroup of scoregroups.values()) {
+    scoregroup.forEach((player, index) =>
+      positions.set(player.entityId, index),
+    );
+  }
+
+  return positions;
 }
 
 /**
@@ -63,7 +80,8 @@ export function createWeightContext(
   players: readonly ChessTournamentEntity[],
   roundNumber: number,
 ): WeightContext {
-  const { scoregroupSizes, scoregroupPositions } = computeScoregroups(players);
+  const scoregroupSizes = computeScoregroupSizes(players);
+  const scoregroupPositions = computeScoregroupPositions(players);
 
   return {
     roundNumber,
