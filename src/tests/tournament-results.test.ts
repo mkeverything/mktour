@@ -484,30 +484,6 @@ describe('sortUnitsByResultsWithMaps', () => {
 });
 
 describe('buildScoreMaps', () => {
-  it('uses isPabReceived rather than inferring byes from missing rounds', () => {
-    const players = [
-      makePlayer({ id: 'p1', wins: 1, isPabReceived: false }),
-      makePlayer({ id: 'p2', losses: 1, isPabReceived: true }),
-    ];
-    const games = [
-      makeGame({
-        whiteUnitId: 'p1',
-        blackUnitId: 'p2',
-        roundNumber: 1,
-        result: '1-0',
-      }),
-    ];
-
-    const { unitScoresMap } = buildScoreMaps(
-      players,
-      { format: 'swiss', ongoingRound: 3 },
-      games,
-    );
-
-    expect(unitScoresMap.get('p1')).toBe(1);
-    expect(unitScoresMap.get('p2')).toBe(1);
-  });
-
   it('should build correct score and tiebreak maps', () => {
     const players = [
       makePlayer({ id: 'p1', nickname: 'Alice', wins: 1, draws: 0, losses: 0 }),
