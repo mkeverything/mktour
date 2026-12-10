@@ -3,6 +3,7 @@ import Graph from 'graphology';
 import type { ChessTournamentEntity } from '@/lib/pairing-generators/common-generator';
 import { getSwissColouredPair } from '@/lib/pairing-generators/swiss-generator/colouring';
 import { EDGE_WEIGHT_ATTRIBUTE } from '@/lib/pairing-generators/swiss-generator/matching/weighted-operations';
+import { compareByPairingNumber } from '@/lib/pairing-generators/swiss-generator/ordering';
 import {
   canEntityReceivePAB,
   getTopscorers,
@@ -48,6 +49,24 @@ function computeScoregroupSizes(
   return sizes;
 }
 
+function computeScoregroupPositions(
+  players: readonly ChessTournamentEntity[],
+): Map<string, number> {
+  const positions = new Map<string, number>();
+  const scoregroups = Map.groupBy(
+    players.toSorted(compareByPairingNumber),
+    (player) => player.entityScore,
+  );
+
+  for (const scoregroup of scoregroups.values()) {
+    scoregroup.forEach((player, index) =>
+      positions.set(player.entityId, index),
+    );
+  }
+
+  return positions;
+}
+
 /**
  * Creates weight context for a round.
  *
@@ -62,6 +81,7 @@ export function createWeightContext(
   roundNumber: number,
 ): WeightContext {
   const scoregroupSizes = computeScoregroupSizes(players);
+  const scoregroupPositions = computeScoregroupPositions(players);
 
   return {
     roundNumber,
@@ -70,6 +90,7 @@ export function createWeightContext(
     maxPossibleScore: roundNumber - 1,
     hasOddPlayers: players.length % 2 === 1,
     scoregroupSizes,
+    scoregroupPositions,
   };
 }
 
