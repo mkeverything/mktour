@@ -1094,10 +1094,17 @@ export function computeRankingPenalty(penaltyInput: PenaltyInput): number {
       });
     }
 
+    const { rankingPositions } = penaltyInput.context;
+    const whitePosition = rankingPositions.get(whiteEntity.entityId);
+    const blackPosition = rankingPositions.get(blackEntity.entityId);
+    if (whitePosition === undefined || blackPosition === undefined) {
+      throw new AppError('PAIRING_GENERATOR_ERROR', {
+        cause: 'Ranking position not found',
+      });
+    }
+
     const idealDiff = Math.floor(scoregroupSize / 2);
-    const actualDiff = Math.abs(
-      whiteEntity.pairingNumber - blackEntity.pairingNumber,
-    );
+    const actualDiff = Math.abs(whitePosition - blackPosition);
     penalty = Math.abs(actualDiff - idealDiff);
   } else {
     const maxScoregroupSize = Math.max(

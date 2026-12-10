@@ -30,4 +30,7 @@ export interface WeightContext {
 
   /** Map from score to count of players with that score (for RANKING criterion) */
   readonly scoregroupSizes: ReadonlyMap<number, number>;
+
+  /** map from entity id to its index in score-descending, pairing-number-ascending order (for ranking criterion) */
+  readonly rankingPositions: ReadonlyMap<string, number>;
 }

@@ -4,6 +4,10 @@ import type { ChessTournamentEntity } from '@/lib/pairing-generators/common-gene
 import { getSwissColouredPair } from '@/lib/pairing-generators/swiss-generator/colouring';
 import { EDGE_WEIGHT_ATTRIBUTE } from '@/lib/pairing-generators/swiss-generator/matching/weighted-operations';
 import {
+  compareByPairingNumber,
+  compareByScore,
+} from '@/lib/pairing-generators/swiss-generator/ordering';
+import {
   canEntityReceivePAB,
   getTopscorers,
   havePlayedBefore,
@@ -48,6 +52,17 @@ function computeScoregroupSizes(
   return sizes;
 }
 
+function computeRankingPositions(
+  players: readonly ChessTournamentEntity[],
+): Map<string, number> {
+  return new Map(
+    players
+      .toSorted(compareByPairingNumber)
+      .toSorted(compareByScore)
+      .map((player, index) => [player.entityId, index]),
+  );
+}
+
 /**
  * Creates weight context for a round.
  *
@@ -62,6 +77,7 @@ export function createWeightContext(
   roundNumber: number,
 ): WeightContext {
   const scoregroupSizes = computeScoregroupSizes(players);
+  const rankingPositions = computeRankingPositions(players);
 
   return {
     roundNumber,
@@ -70,6 +86,7 @@ export function createWeightContext(
     maxPossibleScore: roundNumber - 1,
     hasOddPlayers: players.length % 2 === 1,
     scoregroupSizes,
+    rankingPositions,
   };
 }
 
