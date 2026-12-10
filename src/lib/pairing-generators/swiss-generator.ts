@@ -14,7 +14,7 @@ import {
   getParameters,
   reorderBracketGroups,
 } from '@/lib/pairing-generators/swiss-generator/bracket-formation';
-import { getInitialOrdering } from '@/lib/pairing-generators/swiss-generator/ordering';
+import { compareByPairingNumber } from '@/lib/pairing-generators/swiss-generator/ordering';
 import type {
   AlterationBracketInfo,
   AlterationGeneratorInfo,
@@ -60,12 +60,7 @@ export function generateSwissRound({
     convertUnitToEntity(player, games),
   );
 
-  const sortedEntities = getInitialOrdering(matchedEntities);
-
-  // assign the pairing numbers accordig to order.
-  sortedEntities.forEach(
-    (matchedEntity, entityOrder) => (matchedEntity.pairingNumber = entityOrder),
-  );
+  const sortedEntities = matchedEntities.toSorted(compareByPairingNumber);
 
   const scoregroupsByScore = generateEntitiesByScore(sortedEntities);
 
@@ -464,17 +459,7 @@ export function generateWeightedSwissRound({
     convertUnitToEntity(player, filteredGames);
   const matchedEntities = players.map(convertPlayer);
 
-  // Sort entities by initial ordering rules (score, then tiebreakers)
-  const sortedEntities = getInitialOrdering(matchedEntities);
-
-  // Assign pairing numbers according to initial order
-  const assignPairingNumber = (
-    entity: ChessTournamentEntity,
-    index: number,
-  ): void => {
-    entity.pairingNumber = index;
-  };
-  sortedEntities.forEach(assignPairingNumber);
+  const sortedEntities = matchedEntities.toSorted(compareByPairingNumber);
 
   // Log round start for weighted pairing
   if (IS_PAIRING_DEBUG_ENABLED) {

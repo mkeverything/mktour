@@ -31,7 +31,7 @@ import {
   updatePlayerScores,
 } from '@/lib/pairing-generators/common-generator.test';
 import { generateWeightedSwissRound } from '@/lib/pairing-generators/swiss-generator';
-import { getInitialOrdering } from '@/lib/pairing-generators/swiss-generator/ordering';
+import { compareByPairingNumber } from '@/lib/pairing-generators/swiss-generator/ordering';
 import {
   areEntitiesCompatibleByC3,
   getNonTopscorers,
@@ -334,17 +334,7 @@ function buildEntitiesForAnalysis(
     convertUnitToEntity(player, previousGames);
   const entities = updatedPlayers.map(convertToEntity);
 
-  const sortedEntities = getInitialOrdering(entities);
-
-  for (
-    let entityIndex = 0;
-    entityIndex < sortedEntities.length;
-    entityIndex++
-  ) {
-    sortedEntities[entityIndex].pairingNumber = entityIndex;
-  }
-
-  return sortedEntities;
+  return entities.toSorted(compareByPairingNumber);
 }
 
 // ============================================================================
