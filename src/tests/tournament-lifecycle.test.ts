@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { asc, eq } from 'drizzle-orm';
 
+import { generateTournamentRound } from '@/lib/pairing-generators/utils';
 import { newid } from '@/lib/utils';
 import { db } from '@/server/db';
 import { players, rating_events } from '@/server/db/schema/players';
@@ -17,12 +18,20 @@ import {
   startTournament,
   updateSwissRoundsNumber,
 } from '@/server/mutations/tournament-lifecycle';
-import { setTournamentGameResult } from '@/server/mutations/tournament-games';
+import {
+  saveRound,
+  setTournamentGameResult,
+} from '@/server/mutations/tournament-games';
 import {
   removeUnit,
   reorderTournamentUnits,
   resetTournamentUnits,
 } from '@/server/mutations/tournament-units';
+import { getTournamentGames } from '@/server/queries/get-tournament-games';
+import {
+  getRawTournamentUnits,
+  getTournamentUnits,
+} from '@/server/queries/get-tournament-units';
 
 const eventsOf = (playerId: string) =>
   db
@@ -261,5 +270,62 @@ describe('finishing a tournament', () => {
       ratingDeviation: outcome.ratingDeviation,
       publishedAt: outcome.publishedAt,
     });
+  });
+});
+
+describe('recording the pairing-allocated bye', () => {
+  test('resetTournament clears it and startTournament gives it to the round-1 recipient', async () => {
+    const { tournamentId, unitIds } = fixtures.ready.next().value!;
+    const pabIds = async () =>
+      (await getRawTournamentUnits(tournamentId))
+        .filter((unit) => unit.isPabReceived)
+        .map((unit) => unit.id);
+
+    await resetTournament({ tournamentId });
+    expect(await pabIds()).toEqual([]);
+
+    const roundGames = await startTournament({
+      tournamentId,
+      startedAt: new Date(),
+      format: 'swiss',
+      roundsNumber: 2,
+    });
+    const paired = new Set(
+      roundGames.flatMap((game) => [game.whiteUnitId, game.blackUnitId]),
+    );
+    expect(await pabIds()).toEqual(unitIds.filter((id) => !paired.has(id)));
+
+    await expect(
+      startTournament({
+        tournamentId,
+        startedAt: new Date(),
+        format: 'swiss',
+        roundsNumber: 2,
+      }),
+    ).rejects.toMatchObject({ message: 'TOURNAMENT_ALREADY_STARTED' });
+  });
+
+  test('saveRound marks the round-2 bye recipient and skips the round-1 recipient', async () => {
+    const { tournamentId, unitIds } = fixtures.ready.next().value!;
+    await updateSwissRoundsNumber({ tournamentId, roundsNumber: 2 });
+
+    const newGames = generateTournamentRound('swiss', {
+      players: await getTournamentUnits(tournamentId),
+      games: await getTournamentGames(tournamentId),
+      roundNumber: 2,
+      tournamentId,
+    });
+    await saveRound({ tournamentId, roundNumber: 2, newGames });
+
+    const paired = new Set(
+      newGames.flatMap((game) => [game.whiteUnitId, game.blackUnitId]),
+    );
+    const round2Bye = unitIds.find((id) => !paired.has(id))!;
+    expect(round2Bye).not.toBe(unitIds[4]);
+
+    const pabIds = (await getRawTournamentUnits(tournamentId))
+      .filter((unit) => unit.isPabReceived)
+      .map((unit) => unit.id);
+    expect(pabIds.toSorted()).toEqual([unitIds[4], round2Bye].toSorted());
   });
 });

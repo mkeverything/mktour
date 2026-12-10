@@ -68,6 +68,13 @@ left out on purpose, since the club now sees requests as affiliations; notificat
 can't attach to a row are dropped. both are counted separately, and a non-zero dropped
 count is worth a look. on any error nothing is written; fix the cause and rerun.
 
+then run the pab backfill against the target until it succeeds; when it lists units,
+resolve them as `scripts/temporary/pab-backfill/` describes:
+
+```sh
+TARGET_DATABASE_URL='<postgres url>' bun scripts/temporary/pab-backfill/backfill.ts
+```
+
 ## 6. switch environment variables
 
 in the environment's env file on the server, set `DATABASE_URL` to its postgres url and

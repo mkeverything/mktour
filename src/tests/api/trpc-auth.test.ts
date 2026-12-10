@@ -4,6 +4,7 @@ import type { AppRouter } from '@/server/api';
 import { db } from '@/server/db';
 import { tournaments } from '@/server/db/schema/tournaments';
 import { fixtures } from '@/server/db/seed';
+import { resetTournament } from '@/server/mutations/tournament-lifecycle';
 import { createAuthenticatedCaller } from '@/tests/setup/utils';
 import { createTRPCClient, httpLink } from '@trpc/client';
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
@@ -46,10 +47,7 @@ describe('bearer token without a cookie session', () => {
 
   test('starts a tournament', async () => {
     const { tournamentId } = fixtures.ready.next().value!;
-    await db
-      .update(tournaments)
-      .set({ startedAt: null })
-      .where(eq(tournaments.id, tournamentId));
+    await resetTournament({ tournamentId });
 
     const client = await createBearerClient();
     await client.tournament.start.mutate({

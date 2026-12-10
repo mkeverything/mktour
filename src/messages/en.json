@@ -282,6 +282,7 @@
     "NO_OTHER_CLUB_CO_OWNER": "you can not leave the only club you are a co-owner of",
     "NO_TOURNAMENT_DATA": "no tournament data",
     "NO_UNITS_DATA": "no participants data",
+    "PAB_DUPLICATE": "this participant has already had a bye. pairing failed",
     "PAIRING_GENERATOR_ERROR": "sorry! pairing failed",
     "PAIR_PLAYERS_NOT_FOUND": "could not find selected players",
     "PLAYER_ALREADY_IN_PAIR": "one of selected players is already in a team",

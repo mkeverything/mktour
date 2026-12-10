@@ -1,7 +1,9 @@
 'use client';
 
 import { useTRPC } from '@/components/trpc/client';
+import { applyPabToUnits } from '@/lib/pab';
 import type { AppRouter } from '@/server/api';
+import type { GameModel } from '@/server/zod/tournaments';
 import {
   type QueryKey,
   useIsMutating,
@@ -49,7 +51,7 @@ export const TOURNAMENT_CACHE_GRAPH = {
   finish: ['units', 'info'],
   // in-progress play.
   setGameResult: ['units', 'roundGames', 'allGames'],
-  saveRound: ['roundGames', 'allGames', 'info'],
+  saveRound: ['units', 'roundGames', 'allGames', 'info'],
   // tournament.info metadata edits.
   editTitle: ['info'],
   updateSwissRoundsNumber: ['info'],
@@ -145,5 +147,21 @@ export const useTournamentCache = (tournamentId: string) => {
     [pendingWriters, queryClient, trpc, tournamentId],
   );
 
-  return { pendingWriters, settle, refresh };
+  const applyPab = useCallback(
+    (roundGames: GameModel[]) => {
+      const queryKey = trpc.tournament.units.queryKey({ tournamentId });
+      queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, (units) => {
+        if (!units) return undefined;
+        try {
+          return applyPabToUnits(units, roundGames);
+        } catch {
+          return units;
+        }
+      });
+    },
+    [queryClient, trpc, tournamentId],
+  );
+
+  return { pendingWriters, settle, refresh, applyPab };
 };

@@ -42,7 +42,7 @@ import {
 import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import { refreshPlayerStats } from '@/server/mutations/player-stats';
 import { calculateAndApplyGlickoRatings } from './rating-calculation';
-import { replaceRoundGames } from './tournament-games';
+import { recordPab, replaceRoundGames } from './tournament-games';
 import { applyPreStartUnitOrder } from './tournament-unit-order';
 
 export const createTournament = async (
@@ -178,6 +178,7 @@ async function preparePreStartPairings(
     newGames: roundGames,
     database,
   });
+  await recordPab({ database, tournamentId, units, roundGames });
   return roundGames;
 }
 
@@ -197,6 +198,7 @@ export async function startTournament({
     const tournament = await lockTournament(tx, tournamentId);
     if (!tournament) throw new AppError('TOURNAMENT_NOT_FOUND');
     if (tournament.closedAt) throw new AppError('TOURNAMENT_ALREADY_FINISHED');
+    if (tournament.startedAt) throw new AppError('TOURNAMENT_ALREADY_STARTED');
     const roundGames = await preparePreStartPairings(tournamentId, tx);
     const value = await tx
       .update(tournaments)
@@ -245,6 +247,7 @@ export async function resetTournament({
         colorIndex: 0,
         place: null,
         isOut: false,
+        isPabReceived: false,
       })
       .where(eq(tournament_units.tournamentId, tournamentId));
   });

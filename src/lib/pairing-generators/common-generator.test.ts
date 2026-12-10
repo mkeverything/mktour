@@ -1,6 +1,7 @@
 import { mock } from 'bun:test';
 
 import { getUnitResultDeltas } from '@/lib/game-result-deltas';
+import { applyPabToUnits } from '@/lib/pab';
 import { newid } from '@/lib/utils';
 import { ClubModel } from '@/server/zod/clubs';
 import { GameResult } from '@/server/zod/enums';
@@ -129,6 +130,7 @@ export const generatePlayerModel = mock(() => {
     colorIndex: INITIAL_COLOUR_INDEX,
 
     isOut: DEFAULT_IS_EXITED,
+    isPabReceived: false,
     place: DEFAULT_PLACE,
     number: null,
     addedAt: null,
@@ -236,8 +238,7 @@ function addGameToStats(
  * rebuilds a unit's results and colour index from its games.
  *
  * uses the same per-game deltas the server and the client apply, so seeded
- * units match production. a bye adds nothing here: the engine infers byes
- * from the game history itself, and adding one here counted it twice.
+ * units match production.
  *
  * @param player - unit to update
  * @param games - all games played so far
@@ -258,16 +259,23 @@ function updateSinglePlayerScore(
 }
 
 /**
- * rebuilds every unit's wins, draws, losses and colour index from the games so far.
+ * rebuilds every unit's wins, draws, losses, colour index and bye flag from the games so far.
  *
  * swiss tests call this between rounds so the engine sees the state production would.
  *
  * @param units - units to update
  * @param games - all games played so far
- * @returns the units with results and colour index rebuilt
+ * @returns the units with results, colour index and bye flags rebuilt
  */
 export const updatePlayerScores = mock(
   (units: UnitModel[], games: GameModel[]): UnitModel[] => {
-    return units.map((unit) => updateSinglePlayerScore(unit, games));
+    const gamesByRound = Map.groupBy(games, (game) => game.roundNumber);
+
+    let unitsWithPab = units;
+    for (const roundGames of gamesByRound.values()) {
+      unitsWithPab = applyPabToUnits(unitsWithPab, roundGames);
+    }
+
+    return unitsWithPab.map((unit) => updateSinglePlayerScore(unit, games));
   },
 );

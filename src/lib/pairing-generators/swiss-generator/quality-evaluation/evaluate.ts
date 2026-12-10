@@ -196,7 +196,7 @@ function checkUniquePAB(
   pairingCandidate: PairingCandidate,
   context: EvaluationContext,
 ): boolean {
-  const { roundNumber, scoregroupsByScore } = context;
+  const { scoregroupsByScore } = context;
 
   // If no remaining scoregroups, current bracket is the lowest
   const isLowestBracket = scoregroupsByScore.length === 0;
@@ -206,9 +206,7 @@ function checkUniquePAB(
     return true;
   } else if (pairingCandidate.downfloaters.length === 1) {
     // We are in the lowest bracket with one downfloater (PAB recipient)
-    const expectedGameCount = roundNumber - 1;
-    const pabRecipient = pairingCandidate.downfloaters[0];
-    return pabRecipient.previousGames.length === expectedGameCount;
+    return !pairingCandidate.downfloaters[0].isPabReceived;
   } else {
     // Multiple downfloaters in lowest bracket is invalid
     throw new AppError('PAIRING_GENERATOR_ERROR', {
@@ -274,21 +272,6 @@ export function areEntitiesCompatibleByC3(
 }
 
 /**
- * Checks if entity can receive PAB based on C2 criterion
- * C2: No player receives PAB twice
- * @param entity - Chess tournament entity
- * @param roundNumber - Current round number
- * @returns true if entity can receive PAB
- */
-export function canEntityReceivePAB(
-  entity: ChessTournamentEntity,
-  roundNumber: number,
-): boolean {
-  const expectedGameCount = roundNumber - 1;
-  return entity.previousGames.length === expectedGameCount;
-}
-
-/**
  * Builds compatibility graph for remaining players
  *
  * Creates a graphology Graph where:
@@ -349,7 +332,7 @@ function buildCompatibilityGraph(
   // Add edges from PAB node to eligible players (C2 check)
   if (hasOddPlayers && includePab) {
     for (const player of remainingPlayers) {
-      if (canEntityReceivePAB(player, roundNumber)) {
+      if (!player.isPabReceived) {
         graph.addEdge(PAB_NODE_ID, player.entityId);
       }
     }
@@ -534,14 +517,11 @@ export function evaluateBasicAbsoluteCriteria(
   if (IS_PAIRING_DEBUG_ENABLED && !c2UniquePAB) {
     const isLowestBracket = context.scoregroupsByScore.length === 0;
     const pabRecipient = pairingCandidate.downfloaters[0];
-    const expectedGameCount = roundNumber - 1;
 
     const c2FailureInfo = {
       criterion: 'C2',
       isLowestBracket,
       pabRecipientPairingNumber: pabRecipient?.pairingNumber,
-      pabRecipientGames: pabRecipient?.previousGames.length,
-      expectedGameCount,
     };
     pairingLogger
       .withMetadata(c2FailureInfo)

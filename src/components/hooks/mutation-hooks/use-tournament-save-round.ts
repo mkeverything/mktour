@@ -14,7 +14,7 @@ export default function useSaveRound(
   const tErrors = useTranslations('Errors');
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const { settle } = useTournamentCache(tournamentId);
+  const { settle, applyPab } = useTournamentCache(tournamentId);
 
   return useMutation(
     trpc.tournament.saveRound.mutationOptions({
@@ -51,6 +51,7 @@ export default function useSaveRound(
           trpc.tournament.roundGames.queryKey({ tournamentId, roundNumber }),
           canonicalGames,
         );
+        applyPab(canonicalGames);
       },
       onSettled: () => settle('saveRound'),
       onError: (error, { tournamentId, roundNumber }) => {

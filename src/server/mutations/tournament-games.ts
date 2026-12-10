@@ -2,6 +2,7 @@ import 'server-only';
 
 import { AppError } from '@/lib/errors';
 import { getUnitResultDeltas } from '@/lib/game-result-deltas';
+import { findPabReceiver } from '@/lib/pab';
 import { generateTournamentRound } from '@/lib/pairing-generators/utils';
 import { sortUnitsByResults } from '@/lib/tournament-results';
 import { db, type Transaction } from '@/server/db';
@@ -20,6 +21,7 @@ import {
   GameModel,
   SaveRoundInputModel,
   SetGameResultInputModel,
+  UnitModel,
 } from '@/server/zod/tournaments';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 
@@ -64,6 +66,35 @@ export async function replaceRoundGames({
   }
 
   await db.transaction(async (tx) => run(tx));
+}
+
+export async function recordPab({
+  database,
+  tournamentId,
+  units,
+  roundGames,
+}: {
+  database: Transaction;
+  tournamentId: string;
+  units: Pick<UnitModel, 'id' | 'isOut' | 'isPabReceived'>[];
+  roundGames: GameModel[];
+}) {
+  const receiver = findPabReceiver(units, roundGames);
+  if (!receiver) return;
+
+  const result = await database
+    .update(tournament_units)
+    .set({ isPabReceived: true })
+    .where(
+      and(
+        eq(tournament_units.tournamentId, tournamentId),
+        eq(tournament_units.id, receiver.id),
+        eq(tournament_units.isPabReceived, false),
+      ),
+    );
+  if (!result.rowCount) {
+    throw new AppError('PAB_DUPLICATE', { details: receiver.id });
+  }
 }
 
 const hasSameRoundProjection = (
@@ -167,6 +198,12 @@ export async function saveRound({
     }
 
     await tx.insert(games).values(generatedGames);
+    await recordPab({
+      database: tx,
+      tournamentId,
+      units,
+      roundGames: generatedGames,
+    });
     return generatedGames;
   });
 }

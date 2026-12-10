@@ -3,6 +3,7 @@ import type {
   FloatHistoryItem,
   FloatType,
 } from '@/lib/pairing-generators/swiss-generator/types';
+import { calculateUnitScore } from '@/lib/tournament-results';
 import { newid } from '@/lib/utils';
 import type { UnitModel } from '@/server/zod/tournaments';
 import { GameModel } from '@/server/zod/tournaments';
@@ -68,7 +69,7 @@ export interface ChessTournamentEntity {
   entityScore: number;
   previousGames: GameModel[];
   floatHistory: FloatHistoryItem[];
-  byeCount: number;
+  isPabReceived: boolean;
 }
 
 enum ChessTitle {
@@ -117,20 +118,6 @@ function getMaxRoundNumber(games: GameModel[]): number {
     const roundNumbers = games.map((game) => game.roundNumber);
     return Math.max(...roundNumbers);
   }
-}
-
-/**
- * Calculates the number of byes a player has received
- * TODO: Verify this bye calculation logic is correct per FIDE rules
- * @param roundsPlayed - Total rounds played in tournament
- * @param playerGameCount - Number of games this player has played
- * @returns Number of byes received (minimum 0)
- */
-function calculateByeCount(
-  roundsPlayed: number,
-  playerGameCount: number,
-): number {
-  return Math.max(0, roundsPlayed - playerGameCount);
 }
 
 /** Breakdown of a player's game outcomes */
@@ -221,8 +208,7 @@ function computeScoreBeforeRound(
 
   const results = countPlayerResults(playerId, playerGames);
 
-  const roundsBeforeTarget = getMaxRoundNumber(gamesBeforeRound);
-  const byeCount = calculateByeCount(roundsBeforeTarget, playerGames.length);
+  const byeCount = getMaxRoundNumber(gamesBeforeRound) - playerGames.length;
 
   return (
     results.wins * POINTS_PER_WIN +
@@ -338,15 +324,7 @@ export function convertUnitToEntity(
       game.whiteUnitId === unitModel.id || game.blackUnitId === unitModel.id,
   );
 
-  // Calculate bye count (rounds where player didn't play = received PAB)
-  const roundsPlayed = getMaxRoundNumber(allGames);
-  const byeCount = calculateByeCount(roundsPlayed, previousGames.length);
-
-  const scoreFromGames =
-    unitModel.wins * POINTS_PER_WIN + unitModel.draws * POINTS_PER_DRAW;
-  const entityScore = scoreFromGames + byeCount * POINTS_PER_BYE;
-
-  const currentRoundNumber = roundsPlayed + 1;
+  const currentRoundNumber = getMaxRoundNumber(allGames) + 1;
   const floatHistory = computeFloatHistory(
     unitModel.id,
     previousGames,
@@ -368,10 +346,10 @@ export function convertUnitToEntity(
     gamesPlayed: unitModel.draws + unitModel.wins + unitModel.losses,
     pairingNumber: unitModel.number, // FIXME definitely
     entityTitle: ChessTitle.GM,
-    entityScore,
+    entityScore: calculateUnitScore(unitModel),
     previousGames,
     floatHistory,
-    byeCount,
+    isPabReceived: unitModel.isPabReceived,
   };
   return tournamentEntity;
 }

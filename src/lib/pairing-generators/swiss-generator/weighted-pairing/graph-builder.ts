@@ -4,7 +4,6 @@ import type { ChessTournamentEntity } from '@/lib/pairing-generators/common-gene
 import { getSwissColouredPair } from '@/lib/pairing-generators/swiss-generator/colouring';
 import { EDGE_WEIGHT_ATTRIBUTE } from '@/lib/pairing-generators/swiss-generator/matching/weighted-operations';
 import {
-  canEntityReceivePAB,
   getTopscorers,
   havePlayedBefore,
   PAB_NODE_ID,
@@ -146,9 +145,7 @@ function addPabEdges(
   topscorers: readonly ChessTournamentEntity[],
 ): void {
   for (const player of players) {
-    const canReceivePab = canEntityReceivePAB(player, context.roundNumber);
-
-    if (canReceivePab) {
+    if (!player.isPabReceived) {
       const edgeWeight = computePabEdgeWeight(
         player,
         context,

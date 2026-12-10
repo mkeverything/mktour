@@ -23,6 +23,7 @@ function createSoloUnit(side: string): UnitModel {
     losses: 0,
     place: null,
     isOut: false,
+    isPabReceived: false,
     players: [
       {
         id: playerId,
