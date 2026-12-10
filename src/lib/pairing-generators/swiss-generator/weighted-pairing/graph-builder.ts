@@ -53,15 +53,13 @@ function computeScoregroupPositions(
   players: readonly ChessTournamentEntity[],
 ): Map<string, number> {
   const positions = new Map<string, number>();
-  const scoregroups = Map.groupBy(
-    players.toSorted(compareByPairingNumber),
-    (player) => player.entityScore,
-  );
+  const nextPositionByScore = new Map<number, number>();
 
-  for (const scoregroup of scoregroups.values()) {
-    scoregroup.forEach((player, index) =>
-      positions.set(player.entityId, index),
-    );
+  for (const player of players.toSorted(compareByPairingNumber)) {
+    const position =
+      nextPositionByScore.get(player.entityScore) ?? DEFAULT_SCOREGROUP_COUNT;
+    positions.set(player.entityId, position);
+    nextPositionByScore.set(player.entityScore, position + 1);
   }
 
   return positions;
