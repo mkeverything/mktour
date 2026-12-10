@@ -1,5 +1,6 @@
 import { getUnitResultDeltas } from '@/lib/game-result-deltas';
 import { GLICKO2_CONSTANTS } from '@/lib/glicko2';
+import { findPabReceiver } from '@/lib/pab';
 import { db } from '@/server/db/index';
 import * as schema from '@/server/db/schema';
 import { refreshPlayerStats } from '@/server/mutations/player-stats';
@@ -15,9 +16,8 @@ const SEEDED_AT = new Date();
 type SeedPlayer = ReturnType<typeof playerRows>[number];
 type SeedTournament = Pick<
   typeof schema.tournaments.$inferInsert,
-  'id' | 'clubId' | 'type' | 'isRated' | 'roundsNumber'
+  'id' | 'clubId' | 'type' | 'isRated' | 'roundsNumber' | 'ongoingRound'
 > & {
-  ongoingRound: number;
   closed?: boolean;
   units: { players: SeedPlayer[]; place?: number }[];
   games: [
@@ -219,9 +219,8 @@ const tournamentRows = (tournament: SeedTournament, createdAt: Date) => {
     draws: 0,
     losses: 0,
     colorIndex: 0,
-    isPabReceived:
-      games.filter(([, white, black]) => white === i || black === i).length <
-      tournament.ongoingRound,
+    isOut: false,
+    isPabReceived: false,
   }));
   for (const [, white, black, result] of games) {
     const deltas = getUnitResultDeltas(null, result);
@@ -234,6 +233,28 @@ const tournamentRows = (tournament: SeedTournament, createdAt: Date) => {
       unit.losses += delta.losses;
       unit.colorIndex += delta.colorIndex;
     }
+  }
+  const gameRows = gameIds(tournament).map((gameId, i) => {
+    const [round, white, black, result, players] = games[i];
+    return {
+      id: gameId,
+      tournamentId: id,
+      gameNumber: i + 1,
+      roundNumber: round,
+      whiteUnitId: unitRows[white].id,
+      blackUnitId: unitRows[black].id,
+      whitePlayerId: players?.[0].id,
+      blackPlayerId: players?.[1].id,
+      result,
+      finishedAt: result ? createdAt : null,
+    };
+  });
+  for (const roundGames of Map.groupBy(
+    gameRows,
+    (game) => game.roundNumber,
+  ).values()) {
+    const receiver = findPabReceiver(unitRows, roundGames);
+    if (receiver) receiver.isPabReceived = true;
   }
   return {
     tournament: {
@@ -254,21 +275,7 @@ const tournamentRows = (tournament: SeedTournament, createdAt: Date) => {
         numberInUnit: n + 1,
       })),
     ),
-    games: gameIds(tournament).map((gameId, i) => {
-      const [round, white, black, result, players] = games[i];
-      return {
-        id: gameId,
-        tournamentId: id,
-        gameNumber: i + 1,
-        roundNumber: round,
-        whiteUnitId: unitRows[white].id,
-        blackUnitId: unitRows[black].id,
-        whitePlayerId: players?.[0].id,
-        blackPlayerId: players?.[1].id,
-        result,
-        finishedAt: result ? createdAt : null,
-      };
-    }),
+    games: gameRows,
   };
 };
 
