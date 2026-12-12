@@ -26,7 +26,6 @@ import SidebarLayout from '@/components/sidebar-layout';
 import type { RatingPoint } from '@/lib/rating-chart';
 import { cn } from '@/lib/utils';
 import type { PlayerModel } from '@/server/zod/players';
-import type { TournamentModel } from '@/server/zod/tournaments';
 import { ChevronDown, Home } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -54,14 +53,17 @@ const Ledger: FC<PlayerPageDesignProps> = ({ player, club, edit, actions }) => {
   return (
     <SidebarLayout
       sidebar={
-        <div className="flex flex-col gap-4 lg:gap-6">
+        <div className="flex flex-col gap-4 lg:min-h-full lg:gap-6">
           <Identity
             player={player}
             club={club}
             edit={edit}
             actions={actions}
             latest={latest}
-            liveTournament={liveTournament}
+          />
+          <PlayingNow
+            tournament={liveTournament}
+            className="lg:sticky lg:bottom-0 lg:order-last lg:mt-auto"
           />
           <Medals rows={rows} />
           <VsYou player={player} />
@@ -227,12 +229,13 @@ const NothingYet: FC = () => {
   );
 };
 
-const Identity: FC<
-  PlayerPageDesignProps & {
-    latest?: RatingPoint;
-    liveTournament?: TournamentModel;
-  }
-> = ({ player, club, edit, actions, latest, liveTournament }) => (
+const Identity: FC<PlayerPageDesignProps & { latest?: RatingPoint }> = ({
+  player,
+  club,
+  edit,
+  actions,
+  latest,
+}) => (
   <div className="flex flex-col gap-4 lg:gap-6">
     <ClubLink club={club} />
     {/* claiming the player is a claim on the name, so it sits under it */}
@@ -256,7 +259,6 @@ const Identity: FC<
         )}
       </div>
       <div className="flex flex-col gap-2 empty:hidden">{actions}</div>
-      <PlayingNow tournament={liveTournament} />
     </div>
     <Standing player={player} latest={latest} />
   </div>
