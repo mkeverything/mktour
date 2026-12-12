@@ -42,6 +42,19 @@ export const RecordBar: FC<
   );
 };
 
+/** rounds the running total rather than each share, so the percents add up to 100 */
+function toWholePercents(counts: number[]) {
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  let counted = 0;
+  let rounded = 0;
+  return counts.map((count) => {
+    counted += count;
+    const previous = rounded;
+    rounded = Math.round((counted / total) * 100);
+    return rounded - previous;
+  });
+}
+
 /** the record's bar with each outcome's count and share under it */
 const RecordSummary: FC<Outcomes> = (record) => {
   const t = useTranslations('Player.Page');
@@ -52,12 +65,13 @@ const RecordSummary: FC<Outcomes> = (record) => {
     [t('drawn'), record.draws, OUTCOME_COLOURS[1]],
     [t('lost'), record.losses, OUTCOME_COLOURS[2]],
   ];
+  const percents = toWholePercents([record.wins, record.draws, record.losses]);
 
   return (
     <div className="flex flex-col gap-2.5 tabular-nums">
       <RecordBar {...record} />
       <dl className="grid grid-cols-3 gap-2">
-        {parts.map(([name, count, colour]) => (
+        {parts.map(([name, count, colour], index) => (
           <div
             key={name}
             className={cn(
@@ -76,7 +90,7 @@ const RecordSummary: FC<Outcomes> = (record) => {
               <span className="text-sm font-medium">{count}</span>
               {total > 0 && (
                 <span className="text-muted-foreground text-xs">
-                  {format.number(count / total, { style: 'percent' })}
+                  {format.number(percents[index] / 100, { style: 'percent' })}
                 </span>
               )}
             </dd>
