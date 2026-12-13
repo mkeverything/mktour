@@ -229,7 +229,6 @@
       "starting": "starting rating",
       "provisional": "this rating is still settling",
       "playingNow": "playing now",
-      "noRatedTournaments": "no rated tournaments yet. the history starts with the first one",
       "rangeYear": "year",
       "rangeAll": "all",
       "vsYou": "you vs {player}",

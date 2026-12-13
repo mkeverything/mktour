@@ -2,7 +2,6 @@ import type {
   Highlight,
   SetHighlight,
 } from '@/app/[locale]/(routes)/player/[id]/ledger/highlight';
-import Section from '@/app/[locale]/(routes)/player/[id]/ledger/section';
 import SegmentedToggle from '@/app/[locale]/(routes)/player/[id]/ledger/segmented-toggle';
 import ProvisionalMark from '@/app/[locale]/(routes)/player/[id]/provisional-mark';
 import RatingDelta from '@/app/[locale]/(routes)/player/[id]/rating-delta';
@@ -53,14 +52,7 @@ const RatingHistory: FC<{
   const pointIndex = highlight?.pointIndex ?? null;
   const point = pointIndex === null ? null : points[pointIndex];
 
-  if (points.length < 2)
-    return (
-      <Section title={t('Rating.history')}>
-        <p className="text-muted-foreground text-sm text-balance">
-          {t('Page.noRatedTournaments')}
-        </p>
-      </Section>
-    );
+  if (points.length < 2) return null;
 
   const isLongHistory =
     points[points.length - 1].publishedAt.getTime() -
