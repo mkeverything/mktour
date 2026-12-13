@@ -64,11 +64,11 @@ const Ledger: FC<PlayerPageDesignProps> = ({
             player={player}
             club={club}
             status={status}
-            actions={actions}
             latest={latest}
           />
-          <div className="flex flex-col gap-3 max-lg:contents lg:sticky lg:bottom-0 lg:order-last lg:mt-auto">
+          <div className="flex flex-col gap-2 empty:hidden max-lg:contents lg:order-last lg:mt-auto">
             <PlayingNow tournament={liveTournament} />
+            {actions}
             {status && (
               <EditButton
                 player={{ playerId: player.id, ...player }}
@@ -242,42 +242,34 @@ const NothingYet: FC = () => {
   );
 };
 
-const Identity: FC<PlayerPageDesignProps & { latest?: RatingPoint }> = ({
-  player,
-  club,
-  status,
-  actions,
-  latest,
-}) => (
+const Identity: FC<
+  Pick<PlayerPageDesignProps, 'player' | 'club' | 'status'> & {
+    latest?: RatingPoint;
+  }
+> = ({ player, club, status, latest }) => (
   <div className="flex flex-col gap-4 lg:gap-6">
     <ClubLink club={club} />
-    {/* claiming the player is a claim on the name, so it sits under it */}
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <div className="flex items-start justify-between gap-2">
-          <h1
-            className={cn(
-              turboPascal.className,
-              'min-w-0 text-2xl leading-tight text-balance break-words md:text-3xl',
-            )}
-          >
-            {player.nickname}
-          </h1>
-          {status && (
-            <EditButton
-              player={{ playerId: player.id, ...player }}
-              status={status}
-              className="shrink-0 lg:hidden"
-            />
+    <div className="flex flex-col gap-1">
+      <div className="flex items-start justify-between gap-2">
+        <h1
+          className={cn(
+            turboPascal.className,
+            'min-w-0 text-2xl leading-tight text-balance break-words md:text-3xl',
           )}
-        </div>
-        {player.realname && (
-          <span className="text-muted-foreground text-sm">
-            {player.realname}
-          </span>
+        >
+          {player.nickname}
+        </h1>
+        {status && (
+          <EditButton
+            player={{ playerId: player.id, ...player }}
+            status={status}
+            className="shrink-0 lg:hidden"
+          />
         )}
       </div>
-      <div className="flex flex-col gap-2 empty:hidden">{actions}</div>
+      {player.realname && (
+        <span className="text-muted-foreground text-sm">{player.realname}</span>
+      )}
     </div>
     <Standing player={player} latest={latest} />
   </div>

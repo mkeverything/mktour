@@ -92,10 +92,9 @@ const ClaimPlayer: FC<{
 export const ClaimActionButton: FC<ClaimActionButtonProps> = ({
   messageId,
   icon: Icon,
-  disabled,
   ...props
 }) => (
-  <Button variant="outline" className="w-full" disabled={disabled} {...props}>
+  <Button variant="outline" size="sm" className="w-full" {...props}>
     <Icon />
     <FormattedMessage id={messageId} />
   </Button>
