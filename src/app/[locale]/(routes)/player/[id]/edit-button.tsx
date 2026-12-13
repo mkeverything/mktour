@@ -20,14 +20,23 @@ const EditButton: FC<{
   player: Pick<PlayerModel, 'clubId'> & PlayerEditModel;
   status: StatusInClub | null;
   canEditRealname?: boolean;
-}> = ({ player, status, canEditRealname = true }) => {
+  // FIXME drop isWide once the user page is redesigned and its edit button moves like the player page's
+  isWide?: boolean;
+  className?: string;
+}> = ({ player, status, canEditRealname = true, isWide, className }) => {
   const t = useTranslations('Common');
   const [open, setOpen] = useState(false);
   return (
     <Root open={open} onOpenChange={setOpen}>
       <Trigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t('edit')}>
+        <Button
+          variant={isWide ? 'secondary' : 'ghost'}
+          size={isWide ? 'sm' : 'icon'}
+          aria-label={isWide ? undefined : t('edit')}
+          className={className}
+        >
           <Pencil />
+          {isWide && t('edit')}
         </Button>
       </Trigger>
       <Content>

@@ -1,6 +1,5 @@
 import { AffiliateButton } from '@/app/[locale]/(routes)/player/[id]/affiliate-button';
 import ClaimPlayer from '@/app/[locale]/(routes)/player/[id]/claim-button';
-import EditButton from '@/app/[locale]/(routes)/player/[id]/edit-button';
 import Ledger from '@/app/[locale]/(routes)/player/[id]/ledger/ledger';
 import { getPageMetadata } from '@/lib/page-metadata';
 import { publicCaller } from '@/server/api';
@@ -46,13 +45,9 @@ export default async function PlayerPage(props: PlayerPageProps) {
     ),
   ]);
 
-  const canEdit = status !== null;
   const canClaim = !status && user && !player.userId;
   const canAffiliate =
     status !== null && !player.userId && !affiliation && !requestedByOther;
-  const edit = user && canEdit && (
-    <EditButton player={{ playerId: player.id, ...player }} status={status} />
-  );
   const actions = (
     <>
       {canAffiliate && <AffiliateButton player={player} />}
@@ -64,7 +59,7 @@ export default async function PlayerPage(props: PlayerPageProps) {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <Ledger player={player} club={club} edit={edit} actions={actions} />
+      <Ledger player={player} club={club} status={status} actions={actions} />
     </HydrationBoundary>
   );
 }

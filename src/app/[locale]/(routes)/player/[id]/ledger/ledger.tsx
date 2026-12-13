@@ -1,5 +1,6 @@
 'use client';
 
+import EditButton from '@/app/[locale]/(routes)/player/[id]/edit-button';
 import type { Highlight } from '@/app/[locale]/(routes)/player/[id]/ledger/highlight';
 import Medals from '@/app/[locale]/(routes)/player/[id]/ledger/medals';
 import { Opponents } from '@/app/[locale]/(routes)/player/[id]/ledger/opponents';
@@ -36,7 +37,12 @@ import { FC, PropsWithChildren, useId, useRef, useState } from 'react';
  * how they got here, and what their games add up to. the chart, the list and
  * the best performance show the same tournaments, so pointing at one marks it in the others
  */
-const Ledger: FC<PlayerPageDesignProps> = ({ player, club, edit, actions }) => {
+const Ledger: FC<PlayerPageDesignProps> = ({
+  player,
+  club,
+  status,
+  actions,
+}) => {
   const { points, latest } = usePlayerRating(player.id);
   const t = useTranslations('Player.Page');
   const { rows, isPending } = usePlayerResultRows(player.id, points);
@@ -57,14 +63,21 @@ const Ledger: FC<PlayerPageDesignProps> = ({ player, club, edit, actions }) => {
           <Identity
             player={player}
             club={club}
-            edit={edit}
+            status={status}
             actions={actions}
             latest={latest}
           />
-          <PlayingNow
-            tournament={liveTournament}
-            className="lg:sticky lg:bottom-0 lg:order-last lg:mt-auto"
-          />
+          <div className="flex flex-col gap-3 max-lg:contents lg:sticky lg:bottom-0 lg:order-last lg:mt-auto">
+            <PlayingNow tournament={liveTournament} />
+            {status && (
+              <EditButton
+                player={{ playerId: player.id, ...player }}
+                status={status}
+                isWide
+                className="w-full max-lg:hidden"
+              />
+            )}
+          </div>
           <Medals rows={rows} />
           <VsYou player={player} />
         </div>
@@ -232,7 +245,7 @@ const NothingYet: FC = () => {
 const Identity: FC<PlayerPageDesignProps & { latest?: RatingPoint }> = ({
   player,
   club,
-  edit,
+  status,
   actions,
   latest,
 }) => (
@@ -250,7 +263,13 @@ const Identity: FC<PlayerPageDesignProps & { latest?: RatingPoint }> = ({
           >
             {player.nickname}
           </h1>
-          {edit && <div className="shrink-0">{edit}</div>}
+          {status && (
+            <EditButton
+              player={{ playerId: player.id, ...player }}
+              status={status}
+              className="shrink-0 lg:hidden"
+            />
+          )}
         </div>
         {player.realname && (
           <span className="text-muted-foreground text-sm">
