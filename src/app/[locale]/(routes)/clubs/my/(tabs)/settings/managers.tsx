@@ -28,6 +28,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { ClubManagerModel } from '@/server/zod/clubs';
 import { Trash2, User2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { FC } from 'react';
 import { toast } from 'sonner';
@@ -86,8 +87,10 @@ const ManagerItem: FC<{
   user: ClubManagerModel | null;
   clubId: string;
 }> = ({ manager, index, length, user, clubId }) => {
+  const tStatus = useTranslations('Status');
   const canDelete =
-    user?.status === 'co-owner' &&
+    !!user &&
+    user.status !== 'admin' &&
     manager.userId !== user.userId &&
     manager.status === 'admin';
 
@@ -96,7 +99,7 @@ const ManagerItem: FC<{
       <Item>
         <ItemContent className="gap-1">
           <ItemTitle>{manager.username}</ItemTitle>
-          <ItemDescription>{manager.status}</ItemDescription>
+          <ItemDescription>{tStatus(manager.status)}</ItemDescription>
         </ItemContent>
         <ItemActions>
           <Button variant="outline" size="sm" asChild>

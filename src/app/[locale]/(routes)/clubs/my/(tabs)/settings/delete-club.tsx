@@ -21,11 +21,7 @@ export default function ClubDelete({ id, userId }: ClubDeleteProps) {
   });
   const { data: managers } = useClubManagers(id);
   const authStatus = managers?.find((admin) => admin.userId === userId)?.status;
-  if (!authStatus || authStatus !== 'co-owner') return null;
-  const isThereOtherCoOwner = managers?.some(
-    (admin) => admin.status === 'co-owner' && admin.userId !== userId,
-  );
-  if (isThereOtherCoOwner) return null;
+  if (authStatus !== 'owner') return null;
 
   return (
     <ComboModal.Root open={open} onOpenChange={setOpen}>

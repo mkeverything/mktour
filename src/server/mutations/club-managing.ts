@@ -24,7 +24,9 @@ import {
 } from '@/server/events';
 import { refreshPlayerStats } from '@/server/mutations/player-stats';
 import { getEmptyClub } from '@/server/queries/get-empty-club';
-import getStatusInClub from '@/server/queries/get-status-in-club';
+import getStatusInClub, {
+  clubDisplayStatus,
+} from '@/server/queries/get-status-in-club';
 import { playerExistsInClub } from '@/server/queries/player-exists-in-club';
 import {
   ClubEditModel,
@@ -289,7 +291,7 @@ export default async function getAllClubManagers(clubId: string) {
     .select({
       userId: clubs_to_users.userId,
       username: users.username,
-      status: clubs_to_users.status,
+      status: clubDisplayStatus(),
       promotedAt: clubs_to_users.promotedAt,
     })
     .from(clubs_to_users)
