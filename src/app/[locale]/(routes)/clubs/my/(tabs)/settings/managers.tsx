@@ -91,7 +91,6 @@ const ManagerItem: FC<{
   const canDelete =
     !!user &&
     (user.status === 'owner' || user.status === 'co-owner') &&
-    manager.userId !== user.userId &&
     manager.status === 'admin';
 
   return (
