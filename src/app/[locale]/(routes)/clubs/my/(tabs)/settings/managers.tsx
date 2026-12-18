@@ -89,8 +89,7 @@ const ManagerItem: FC<{
 }> = ({ manager, index, length, user, clubId }) => {
   const tStatus = useTranslations('Status');
   const canDelete =
-    !!user &&
-    user.status !== 'admin' &&
+    (user?.status === 'owner' || user?.status === 'co-owner') &&
     manager.userId !== user.userId &&
     manager.status === 'admin';
 
