@@ -1,6 +1,7 @@
 import { MAX_CLUB_LINKS } from '@/lib/club-links';
 import { clubs, clubs_to_users } from '@/server/db/schema/clubs';
 import { clubIdInputSchema } from '@/server/zod/common';
+import { clubDisplayStatusEnum } from '@/server/zod/enums';
 import { usersSelectSchema } from '@/server/zod/users';
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/zod';
 import z from 'zod';
@@ -82,10 +83,12 @@ export const clubsEditSchema = clubIdInputSchema.extend(
 export const clubManagerSchema = clubsToUsersSelectSchema
   .pick({
     userId: true,
-    status: true,
     promotedAt: true,
   })
-  .extend({ username: usersSelectSchema.shape.username });
+  .extend({
+    status: clubDisplayStatusEnum,
+    username: usersSelectSchema.shape.username,
+  });
 
 export const clubStatsSchema = z.object({
   playersCount: z.number(),

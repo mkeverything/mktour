@@ -121,6 +121,8 @@ export const clubMeta = {
       method: 'GET',
       path: '/clubs/{clubId}/managers',
       summary: 'get club managers',
+      description:
+        'status is `owner` when the user is the sole `co-owner` of the club.',
       tags: ['clubs'],
     },
   },

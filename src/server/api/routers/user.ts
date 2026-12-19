@@ -7,11 +7,9 @@ import { getUserClubNames } from '@/server/queries/get-user-clubs';
 import { getUserInfoByUsername } from '@/server/queries/get-user-data';
 import { getUserLastTournaments } from '@/server/queries/get-user-last-tmts';
 import { getUserPlayerClubs } from '@/server/queries/get-user-player-clubs';
-import {
-  clubsSelectSchema,
-  clubsToUsersSelectSchema,
-} from '@/server/zod/clubs';
+import { clubsSelectSchema } from '@/server/zod/clubs';
 import { userIdInputSchema } from '@/server/zod/common';
+import { clubDisplayStatusEnum } from '@/server/zod/enums';
 import { userPlayerClubSchema } from '@/server/zod/players';
 import { tournamentSchema } from '@/server/zod/tournaments';
 import { usersSelectPublicSchema, usersSelectSchema } from '@/server/zod/users';
@@ -59,7 +57,7 @@ export const userRouter = createTRPCRouter({
     .output(
       z.array(
         clubsSelectSchema.pick({ id: true, name: true }).extend({
-          status: clubsToUsersSelectSchema.shape.status,
+          status: clubDisplayStatusEnum,
           hasFinishedTournaments: z.boolean(),
         }),
       ),

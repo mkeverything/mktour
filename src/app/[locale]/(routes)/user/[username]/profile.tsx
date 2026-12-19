@@ -32,7 +32,7 @@ import {
 } from '@/components/ui/carousel';
 import { Separator } from '@/components/ui/separator';
 import { ClubModel } from '@/server/zod/clubs';
-import { StatusInClub } from '@/server/zod/enums';
+import { ClubDisplayStatus } from '@/server/zod/enums';
 import { useFormatDate } from '@/components/hooks/use-format-date';
 import type {
   PlayerAuthStatsModel,
@@ -67,14 +67,7 @@ const Profile: FC<{
     [managedClubs],
   );
   const viewerManagedClubIds = useMemo(
-    () =>
-      new Set(
-        viewerClubs
-          ?.filter(
-            (club) => club.status === 'admin' || club.status === 'co-owner',
-          )
-          .map((club) => club.id) ?? [],
-      ),
+    () => new Set(viewerClubs?.map((club) => club.id) ?? []),
     [viewerClubs],
   );
 
@@ -194,7 +187,7 @@ const StatItem: FC<{
 const ClubProfilesCarousel: FC<{
   userPlayers: UserWithPlayers['userPlayers'];
   isOwner: boolean;
-  clubStatusMap: Map<string, StatusInClub>;
+  clubStatusMap: Map<string, ClubDisplayStatus>;
   viewerManagedClubIds: Set<string>;
 }> = ({ userPlayers, isOwner, clubStatusMap, viewerManagedClubIds }) => {
   const t = useTranslations('Profile');
@@ -308,7 +301,7 @@ const ClubProfilesCarousel: FC<{
 const ClubPlayerCard: FC<
   UserPlayerClubModel & {
     isOwner: boolean;
-    status: StatusInClub | null;
+    status: ClubDisplayStatus | null;
     canEdit: boolean;
     isClubAdmin: boolean;
     authStats: PlayerAuthStatsModel | null;

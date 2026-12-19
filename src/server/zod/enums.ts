@@ -29,6 +29,11 @@ export const openAffiliationStatusEnum = affiliationStatusEnum.extract([
   'approved',
 ]);
 
+export const clubDisplayStatusEnum = z.enum([
+  ...statusInClubEnum.options,
+  'owner',
+]);
+
 export const tournamentAuthStatusEnum = z.enum([
   'organizer',
   'player',
@@ -37,6 +42,7 @@ export const tournamentAuthStatusEnum = z.enum([
 
 export type AffiliationStatus = z.infer<typeof affiliationStatusEnum>;
 export type StatusInClub = z.infer<typeof statusInClubEnum>;
+export type ClubDisplayStatus = z.infer<typeof clubDisplayStatusEnum>;
 export type ClubNotificationEvent = z.infer<typeof clubNotificationEventEnum>;
 export type UserNotificationEvent = z.infer<typeof userNotificationEventEnum>;
 export type TournamentFormat = z.infer<typeof tournamentFormatEnum>;

@@ -24,6 +24,8 @@ export const userMeta = {
       method: 'GET',
       path: '/users/{userId}/clubs',
       summary: 'get user clubs',
+      description:
+        'status is `owner` when the user is the sole `co-owner` of the club.',
       tags: ['users'],
     },
   },

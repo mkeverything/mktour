@@ -417,7 +417,8 @@
   },
   "Status": {
     "admin": "admin",
-    "co-owner": "co-owner"
+    "co-owner": "co-owner",
+    "owner": "owner"
   },
   "Toasts": {
     "server error": "sorry! server error happened",

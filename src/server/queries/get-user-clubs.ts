@@ -4,6 +4,7 @@ import { userClubsTag } from '@/lib/cache-tags';
 import { db } from '@/server/db';
 import { clubs, clubs_to_users } from '@/server/db/schema/clubs';
 import { tournaments } from '@/server/db/schema/tournaments';
+import { clubDisplayStatus } from '@/server/queries/get-status-in-club';
 import { StatusInClub } from '@/server/zod/enums';
 import { and, desc, eq, exists, isNotNull, sql } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
@@ -14,7 +15,7 @@ export async function getUserClubNames({ userId }: { userId: string }) {
     .select({
       id: clubs.id,
       name: clubs.name,
-      status: clubs_to_users.status,
+      status: clubDisplayStatus(),
       hasFinishedTournaments: exists(
         db
           .select({ one: sql`1` })
